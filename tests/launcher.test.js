@@ -90,7 +90,7 @@ test('hdmi: fuente inexistente -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
   assert.strictEqual(f.exits, 0);
   assert.strictEqual(l.isBusy(), false);
 });
@@ -100,7 +100,7 @@ test('hdmi: setSource falla -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
   assert.strictEqual(f.exits, 0);
   assert.strictEqual(l.isBusy(), false);
 });
@@ -110,7 +110,7 @@ test('hdmi: VIDEOSOURCE falla -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
 });
 
 test('dos launchTile seguidos: el segundo devuelve false', function () {
