@@ -50,7 +50,7 @@ test('appIds exactos', function () {
   assert.strictEqual(byId('prime').appId, 'evKhCgZelL.AmazonIgnitionLauncher2');
   assert.strictEqual(byId('hbo').appId, 'cj37Ni3qXM.HBONow');
   assert.strictEqual(byId('mitele').appId, 'BTqpJutesE.Mitele');
-  assert.strictEqual(byId('settings').appId, 'com.samsung.tv.coba.setting');
+  assert.strictEqual(byId('settings').appId, 'org.tizen.menu');
   assert.strictEqual(byId('livetv').appId, 'com.samsung.tv.coba.livetv');
 });
 

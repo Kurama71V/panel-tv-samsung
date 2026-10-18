@@ -69,3 +69,36 @@ test('renderRows pinta solo filas con items y vacia el contenedor antes', functi
   assert.strictEqual(res[0].id, 'psn');
   assert.strictEqual(res[0].elements.length, 2);
 });
+
+// rowOffset(focusIndex, itemWidth, gap, viewportWidth, itemCount) -> px a desplazar a la izquierda
+test('rowOffset: primer item sin desplazamiento', function () {
+  assert.strictEqual(ui.rowOffset(0, 300, 24, 1728, 10), 0);
+});
+
+test('rowOffset: item que cabe no desplaza', function () {
+  assert.strictEqual(ui.rowOffset(4, 300, 24, 1728, 10), 0);
+});
+
+test('rowOffset: el 6º de 10 desplaza lo justo para verse entero', function () {
+  // borde derecho del 6º = 6*324-24 = 1920 -> 1920-1728 = 192
+  assert.strictEqual(ui.rowOffset(5, 300, 24, 1728, 10), 192);
+});
+
+test('rowOffset: el ultimo alinea su borde derecho con el viewport', function () {
+  var total = 10 * 300 + 9 * 24;
+  assert.strictEqual(ui.rowOffset(9, 300, 24, 1728, 10), total - 1728);
+});
+
+test('rowOffset: fila mas corta que el viewport nunca desplaza', function () {
+  assert.strictEqual(ui.rowOffset(2, 300, 24, 1728, 3), 0);
+});
+
+test('greeting(hour, minute): noches desde las 20:30', function () {
+  assert.strictEqual(ui.greeting(5, 59), 'Buenas noches');
+  assert.strictEqual(ui.greeting(6, 0), 'Buenos días');
+  assert.strictEqual(ui.greeting(12, 59), 'Buenos días');
+  assert.strictEqual(ui.greeting(13, 0), 'Buenas tardes');
+  assert.strictEqual(ui.greeting(20, 29), 'Buenas tardes');
+  assert.strictEqual(ui.greeting(20, 30), 'Buenas noches');
+  assert.strictEqual(ui.greeting(23, 0), 'Buenas noches');
+});

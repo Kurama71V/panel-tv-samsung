@@ -4,6 +4,8 @@
   var COLS = 5;
   var HDMI_POLL_MS = 10000;
   var TOAST_MS = 3000;
+  // Deben coincidir con .card (width, margin-right) y el ancho util de #main en panel.css.
+  var CARD_W = 240, CARD_GAP = 24, ROW_VIEW_W = 1728;
 
   var TILES = Panel.catalog.TILES;
   var ui = Panel.ui;
@@ -56,7 +58,7 @@
   // --- Cabecera
   function refreshHeader() {
     var now = new Date();
-    $('greeting').textContent = ui.greeting(now.getHours());
+    $('greeting').textContent = ui.greeting(now.getHours(), now.getMinutes());
     $('clock').textContent = ui.formatClock(now);
     $('last-used').textContent = usage.label(now.getTime()) || '';
   }
@@ -134,14 +136,16 @@
       var tile = tileAt(state.row, state.col);
       el = tileEls[state.row * COLS + state.col];
       $('hero-name').textContent = tile.name;
-      $('hero-info').textContent = tile.info + ' · Pulsa OK para ' + (tile.kind === 'hdmi' ? 'jugar' : 'abrir');
+      $('hero-info').textContent = tile.info;
       setBackground(tile.background);
     } else {
       var p = personal[state.row - 2];
       var item = p.items[state.col];
       el = p.elements[state.col];
       $('hero-name').textContent = item.title || '';
-      $('hero-info').textContent = 'Pulsa OK para abrir';
+      $('hero-info').textContent = p.title;
+      var off = ui.rowOffset(state.col, CARD_W, CARD_GAP, ROW_VIEW_W, p.items.length);
+      p.list.style.transform = 'translateX(' + (-off) + 'px)';
     }
     if (focusedEl && focusedEl !== el) focusedEl.className = focusedEl.className.replace(/ foc\b/, '');
     if (el && el.className.indexOf(' foc') === -1) el.className += ' foc';
@@ -162,6 +166,8 @@
   // Punto de entrada para las filas personalizadas (Tareas 6-7).
   function setRows(rowsData) {
     personal = ui.renderRows($('rows'), rowsData);
+    // Modo compacto: con filas personalizadas todo se reduce para caber en 1080 px.
+    document.body.className = personal.length > 0 ? 'has-rows' : '';
     var rows = [state.rows[0], state.rows[1]];
     for (var i = 0; i < personal.length; i++) {
       var ids = [];

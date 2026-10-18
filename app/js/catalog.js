@@ -20,7 +20,7 @@
       logo: 'img/logos/mitele.png', background: 'img/bg/mitele.jpg', accent: '#e4007c' },
     { id: 'livetv', name: 'TV', kind: 'app', appId: 'com.samsung.tv.coba.livetv', info: 'Canales de TV',
       logo: 'img/logos/livetv.png', background: 'img/bg/livetv.jpg', accent: '#1428a0' },
-    { id: 'settings', name: 'Ajustes', kind: 'app', appId: 'com.samsung.tv.coba.setting', info: 'Ajustes de la TV',
+    { id: 'settings', name: 'Ajustes', kind: 'app', appId: 'org.tizen.menu', info: 'Ajustes de la TV',
       logo: 'img/logos/settings.png', background: 'img/bg/settings.jpg', accent: '#5f6368' }
   ];
 

@@ -1,9 +1,11 @@
 (function (Panel, mod) {
   // Funciones de interfaz. No toca document/window al cargar (se usa en tests con Node).
 
-  function greeting(hour) {
-    if (hour >= 6 && hour <= 12) return 'Buenos días';
-    if (hour >= 13 && hour <= 20) return 'Buenas tardes';
+  // Días 06:00–12:59, tardes 13:00–20:29, noches 20:30–05:59. `minute` es opcional (0).
+  function greeting(hour, minute) {
+    var t = hour * 60 + (minute || 0);
+    if (t >= 6 * 60 && t < 13 * 60) return 'Buenos días';
+    if (t >= 13 * 60 && t < 20 * 60 + 30) return 'Buenas tardes';
     return 'Buenas noches';
   }
 
@@ -24,6 +26,18 @@
       if (r && r.items && r.items.length > 0) out.push(r);
     }
     return out;
+  }
+
+  // Desplazamiento horizontal (px hacia la izquierda) de una fila para que el item
+  // enfocado se vea entero: 0 mientras quepa; si no, su borde derecho queda en el
+  // borde del viewport. Nunca pasa del final de la fila.
+  function rowOffset(focusIndex, itemWidth, gap, viewportWidth, itemCount) {
+    var step = itemWidth + gap;
+    var total = itemCount * itemWidth + Math.max(0, itemCount - 1) * gap;
+    var maxOff = Math.max(0, total - viewportWidth);
+    var right = focusIndex * step + itemWidth;
+    var off = Math.max(0, right - viewportWidth);
+    return Math.min(off, maxOff);
   }
 
   // Pinta las filas personalizadas (PSN, YouTube) en `container`, vaciándolo antes.
@@ -60,9 +74,12 @@
         list.appendChild(card);
         elements.push(card);
       }
-      section.appendChild(list);
+      var view = doc.createElement('div');
+      view.className = 'prow-view';
+      view.appendChild(list);
+      section.appendChild(view);
       container.appendChild(section);
-      result.push({ id: row.id, items: row.items, elements: elements });
+      result.push({ id: row.id, title: row.title || '', items: row.items, elements: elements, list: list });
     }
     return result;
   }
@@ -71,6 +88,7 @@
     greeting: greeting,
     formatClock: formatClock,
     visibleRows: visibleRows,
+    rowOffset: rowOffset,
     renderRows: renderRows
   };
 
