@@ -1,0 +1,29 @@
+(function (Panel, mod) {
+  // Catalogo de accesos del panel: orden de la cuadricula y datos de cada tile.
+  var TILES = [
+    { id: 'ps5', name: 'PS5', kind: 'hdmi', hdmi: 4, info: 'HDMI 4 · Modo juego',
+      logo: 'img/logos/ps5.png', background: 'img/bg/ps5.jpg', accent: '#0070d1' },
+    { id: 'switch', name: 'Nintendo Switch', kind: 'hdmi', hdmi: 1, info: 'HDMI 1',
+      logo: 'img/logos/switch.png', background: 'img/bg/switch.jpg', accent: '#e60012' },
+    { id: 'netflix', name: 'Netflix', kind: 'app', appId: 'org.tizen.netflix-app', info: '',
+      logo: 'img/logos/netflix.png', background: 'img/bg/netflix.jpg', accent: '#e50914' },
+    { id: 'youtube', name: 'YouTube', kind: 'app', appId: '9Ur5IzDKqV.TizenYouTube', info: '',
+      logo: 'img/logos/youtube.png', background: 'img/bg/youtube.jpg', accent: '#ff0000' },
+    { id: 'tizentube', name: 'TizenTube', kind: 'app', appId: 'xvvl3S1TT1.TizenTubeStandalone',
+      info: 'YouTube sin anuncios',
+      logo: 'img/logos/tizentube.png', background: 'img/bg/tizentube.jpg', accent: '#c4302b' },
+    { id: 'prime', name: 'Prime Video', kind: 'app', appId: 'evKhCgZelL.AmazonIgnitionLauncher2', info: '',
+      logo: 'img/logos/prime.png', background: 'img/bg/prime.jpg', accent: '#00a8e1' },
+    { id: 'hbo', name: 'HBO Max', kind: 'app', appId: 'cj37Ni3qXM.HBONow', info: '',
+      logo: 'img/logos/hbo.png', background: 'img/bg/hbo.jpg', accent: '#6b2fbf' },
+    { id: 'mitele', name: 'Mitele', kind: 'app', appId: 'BTqpJutesE.Mitele', info: '',
+      logo: 'img/logos/mitele.png', background: 'img/bg/mitele.jpg', accent: '#e4007c' },
+    { id: 'livetv', name: 'TV', kind: 'app', appId: 'com.samsung.tv.coba.livetv', info: '',
+      logo: 'img/logos/livetv.png', background: 'img/bg/livetv.jpg', accent: '#1428a0' },
+    { id: 'settings', name: 'Ajustes', kind: 'app', appId: 'com.samsung.tv.coba.setting', info: '',
+      logo: 'img/logos/settings.png', background: 'img/bg/settings.jpg', accent: '#5f6368' }
+  ];
+
+  Panel.exportModule('catalog', { TILES: TILES }, mod);
+})(typeof module !== 'undefined' ? require('./namespace.js') : Panel,
+   typeof module !== 'undefined' ? module : undefined);
