@@ -1,0 +1,239 @@
+// Arranque del panel en el navegador (no se usa en tests).
+(function (Panel) {
+  var KEY_LEFT = 37, KEY_UP = 38, KEY_RIGHT = 39, KEY_DOWN = 40, KEY_OK = 13, KEY_BACK = 10009;
+  var COLS = 5;
+  var HDMI_POLL_MS = 10000;
+  var TOAST_MS = 3000;
+
+  var TILES = Panel.catalog.TILES;
+  var ui = Panel.ui;
+
+  function $(id) { return document.getElementById(id); }
+
+  // --- Acceso a tizen envuelto: en un navegador de escritorio solo se registra en consola.
+  function desktopTizen() {
+    function log(msg) { if (window.console) console.log('[sin tizen] ' + msg); }
+    return {
+      application: {
+        launch: function (id, ok) { log('launch ' + id); if (ok) ok(); },
+        getCurrentApplication: function () { return { exit: function () { log('exit'); } }; }
+      },
+      systeminfo: {
+        getPropertyValue: function (name, ok, err) { log('getPropertyValue ' + name); if (err) err(); }
+      },
+      tvwindow: { setSource: function (s, ok, err) { if (err) err(); } }
+    };
+  }
+  var tz = window.tizen ? window.tizen : desktopTizen();
+
+  function safeStorage() {
+    try {
+      if (window.localStorage) return window.localStorage;
+    } catch (e) { /* sin almacenamiento */ }
+    return { getItem: function () { return null; }, setItem: function () {} };
+  }
+
+  var usage = Panel.usage.create(safeStorage(), function () { return Date.now(); });
+
+  // --- Aviso temporal
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = 'show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = ''; }, TOAST_MS);
+  }
+
+  var launcher = Panel.launcher.create(tz, {
+    onError: toast,
+    onLaunched: function (tile) {
+      usage.record(tile.id);
+      refreshHeader();
+    }
+  });
+
+  // --- Cabecera
+  function refreshHeader() {
+    var now = new Date();
+    $('greeting').textContent = ui.greeting(now.getHours());
+    $('clock').textContent = ui.formatClock(now);
+    $('last-used').textContent = usage.label(now.getTime()) || '';
+  }
+  function scheduleClock() {
+    var now = new Date();
+    var wait = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
+    setTimeout(function () { refreshHeader(); scheduleClock(); }, wait);
+  }
+
+  // --- Fondo con dos capas y precarga
+  var layers = [$('bg-a'), $('bg-b')];
+  var activeLayer = 0;
+  var bgWanted = null;
+  var bgShown = null;
+  var bgTimer = null;
+  function setBackground(url) {
+    bgWanted = url;
+    if (bgTimer) clearTimeout(bgTimer);
+    // Pequena espera para no decodificar cada fondo al recorrer rapido la cuadricula.
+    bgTimer = setTimeout(function () {
+      if (url === bgShown) return;
+      var img = new Image();
+      img.onload = function () {
+        if (bgWanted !== url) return;
+        var next = 1 - activeLayer;
+        layers[next].style.backgroundImage = 'url("' + url + '")';
+        layers[next].className = 'bg-layer show';
+        layers[activeLayer].className = 'bg-layer';
+        activeLayer = next;
+        bgShown = url;
+      };
+      img.src = url;
+    }, bgShown === null ? 0 : 120);
+  }
+
+  // --- Cuadricula
+  var tileEls = [];
+  function buildGrid() {
+    var grid = $('grid');
+    for (var i = 0; i < TILES.length; i++) {
+      var t = TILES[i];
+      var el = document.createElement('div');
+      el.className = 't t-' + t.id;
+      var logo = document.createElement('div');
+      logo.className = 'logo';
+      var img = document.createElement('img');
+      img.src = t.logo;
+      img.setAttribute('alt', '');
+      logo.appendChild(img);
+      el.appendChild(logo);
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = t.name;
+      el.appendChild(name);
+      var dot = document.createElement('div');
+      dot.className = 'dot';
+      el.appendChild(dot);
+      grid.appendChild(el);
+      tileEls.push(el);
+    }
+  }
+
+  // --- Estado de foco. rows[0..1] = cuadricula; rows[2..] = filas personalizadas.
+  var gridIds = [];
+  for (var gi = 0; gi < TILES.length; gi++) gridIds.push(TILES[gi].id);
+  var state = { row: 0, col: 0, rows: [gridIds.slice(0, COLS), gridIds.slice(COLS)] };
+  var personal = []; // [{ id, items, elements }]
+  var focusedEl = null;
+
+  function tileAt(row, col) { return TILES[row * COLS + col]; }
+
+  function applyFocus() {
+    var el;
+    if (state.row < 2) {
+      var tile = tileAt(state.row, state.col);
+      el = tileEls[state.row * COLS + state.col];
+      $('hero-name').textContent = tile.name;
+      $('hero-info').textContent = tile.info + ' · Pulsa OK para ' + (tile.kind === 'hdmi' ? 'jugar' : 'abrir');
+      setBackground(tile.background);
+    } else {
+      var p = personal[state.row - 2];
+      var item = p.items[state.col];
+      el = p.elements[state.col];
+      $('hero-name').textContent = item.title || '';
+      $('hero-info').textContent = 'Pulsa OK para abrir';
+    }
+    if (focusedEl && focusedEl !== el) focusedEl.className = focusedEl.className.replace(/ foc\b/, '');
+    if (el && el.className.indexOf(' foc') === -1) el.className += ' foc';
+    focusedEl = el;
+  }
+
+  function select() {
+    if (state.row < 2) {
+      launcher.launchTile(tileAt(state.row, state.col));
+    } else {
+      var item = personal[state.row - 2].items[state.col];
+      if (item && item.onSelect) {
+        try { item.onSelect(); } catch (e) { toast('No se pudo abrir ' + (item.title || '')); }
+      }
+    }
+  }
+
+  // Punto de entrada para las filas personalizadas (Tareas 6-7).
+  function setRows(rowsData) {
+    personal = ui.renderRows($('rows'), rowsData);
+    var rows = [state.rows[0], state.rows[1]];
+    for (var i = 0; i < personal.length; i++) {
+      var ids = [];
+      for (var j = 0; j < personal[i].items.length; j++) ids.push(personal[i].items[j].id);
+      rows.push(ids);
+    }
+    state = { row: state.row, col: state.col, rows: rows };
+    if (state.row >= rows.length) { state.row = 0; state.col = 0; }
+    if (state.col >= rows[state.row].length) state.col = rows[state.row].length - 1;
+    focusedEl = null;
+    applyFocus();
+  }
+
+  // --- Punto verde en consolas conectadas
+  function refreshHdmi() {
+    Panel.launcher.connectedHdmi(tz, function (nums) {
+      for (var i = 0; i < TILES.length; i++) {
+        if (TILES[i].kind !== 'hdmi') continue;
+        var el = tileEls[i];
+        var on = nums.indexOf(TILES[i].hdmi) !== -1;
+        var has = / on\b/.test(el.className);
+        if (on && !has) el.className += ' on';
+        if (!on && has) el.className = el.className.replace(/ on\b/, '');
+      }
+    });
+  }
+
+  function onKey(e) {
+    var dir = null;
+    switch (e.keyCode) {
+      case KEY_LEFT: dir = 'left'; break;
+      case KEY_RIGHT: dir = 'right'; break;
+      case KEY_UP: dir = 'up'; break;
+      case KEY_DOWN: dir = 'down'; break;
+      case KEY_OK: e.preventDefault(); select(); return;
+      case KEY_BACK: e.preventDefault(); return; // no-op en la cuadricula
+      default: return;
+    }
+    e.preventDefault();
+    var next = Panel.focus.move(state, dir);
+    if (next.row !== state.row || next.col !== state.col) {
+      state = next;
+      applyFocus();
+    }
+  }
+
+  function initialFocus() {
+    var last = usage.last();
+    if (!last) return;
+    for (var i = 0; i < TILES.length; i++) {
+      if (TILES[i].id === last.tileId) {
+        state.row = Math.floor(i / COLS);
+        state.col = i % COLS;
+        return;
+      }
+    }
+  }
+
+  function start() {
+    buildGrid();
+    refreshHeader();
+    scheduleClock();
+    initialFocus();
+    applyFocus();
+    refreshHdmi();
+    setInterval(refreshHdmi, HDMI_POLL_MS);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { refreshHeader(); refreshHdmi(); }
+    });
+  }
+
+  Panel.main = { setRows: setRows, toast: toast };
+  start();
+})(Panel);

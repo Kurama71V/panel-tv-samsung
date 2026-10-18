@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=1920">
@@ -7,11 +7,33 @@
   <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
-  <div id="title">Panel TV</div>
+  <div id="bg">
+    <div class="bg-layer" id="bg-a"></div>
+    <div class="bg-layer" id="bg-b"></div>
+    <div class="bg-shade"></div>
+  </div>
+  <div id="main">
+    <div id="hdr">
+      <div class="hdr-left">
+        <div id="greeting"></div>
+        <div id="last-used"></div>
+      </div>
+      <div id="clock"></div>
+    </div>
+    <div id="hero">
+      <div id="hero-name"></div>
+      <div id="hero-info"></div>
+    </div>
+    <div id="grid"></div>
+    <div id="rows"></div>
+  </div>
+  <div id="toast"></div>
   <script src="js/namespace.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/focus.js"></script>
   <script src="js/launcher.js"></script>
   <script src="js/usage.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

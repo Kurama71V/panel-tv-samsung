@@ -1,2 +1,101 @@
-html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: #101820; color: #fff; overflow: hidden; font-family: Arial, sans-serif; }
-#title { position: absolute; top: 440px; width: 1920px; text-align: center; font-size: 96px; }
+html, body {
+  margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: #05070c; color: #fff; font-family: "SamsungOne", "Samsung Sans", Arial, sans-serif;
+}
+
+/* Fondo: dos capas que se alternan con fundido de opacidad */
+#bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+.bg-layer {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background-size: cover; background-position: center; opacity: 0;
+  transition: opacity 400ms ease;
+}
+.bg-layer.show { opacity: 1; }
+.bg-shade {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.25) 45%, rgba(0,0,0,0) 70%),
+    linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.15) 35%, rgba(0,0,0,.8) 68%, rgba(0,0,0,.9) 100%);
+}
+
+#main {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  box-sizing: border-box; padding: 56px 96px 72px;
+  display: flex; flex-direction: column;
+}
+
+/* Cabecera */
+#hdr { display: flex; justify-content: space-between; align-items: flex-start; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+#greeting { font-size: 40px; font-weight: 600; }
+#last-used { font-size: 26px; opacity: .7; margin-top: 8px; min-height: 30px; }
+#clock { font-size: 52px; font-weight: 300; letter-spacing: 1px; }
+
+/* Hero: nombre grande + linea info */
+#hero { flex: 1; padding-top: 90px; text-shadow: 0 3px 12px rgba(0,0,0,.7); }
+#hero-name { font-size: 120px; font-weight: 800; letter-spacing: 1px; line-height: 1.05; }
+#hero-info { font-size: 36px; opacity: .88; margin-top: 18px; }
+
+/* Cuadricula 5x2 */
+#grid {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  grid-column-gap: 28px; grid-row-gap: 28px;
+}
+.t {
+  position: relative; height: 196px; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0,0,0,.55);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.t .logo {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center; padding-bottom: 30px; box-sizing: border-box;
+}
+.t .logo img { max-width: 68%; max-height: 58%; }
+.t .name {
+  position: absolute; left: 18px; bottom: 12px; font-size: 24px; font-weight: 700;
+  text-shadow: 0 1px 4px #000;
+}
+.t .dot {
+  position: absolute; right: 16px; top: 16px; width: 18px; height: 18px; border-radius: 50%;
+  background: #2ecc71; box-shadow: 0 0 10px #2ecc71; display: none;
+}
+.t.on .dot { display: block; }
+.t.foc, .card.foc {
+  transform: scale(1.08); z-index: 2;
+  box-shadow: 0 0 0 3px #fff, 0 10px 28px rgba(0,0,0,.7);
+}
+
+/* Colores de cada tile (marca) */
+.t-ps5 { background: linear-gradient(135deg, #0070d1, #003087); }
+.t-switch { background: #e60012; }
+.t-netflix { background: #000; }
+.t-youtube { background: linear-gradient(135deg, #282828, #0f0f0f); }
+.t-tizentube { background: linear-gradient(135deg, #40d9ff, #1b8fbf); }
+.t-prime { background: linear-gradient(135deg, #00a8e1, #0f2a3d); }
+.t-hbo { background: linear-gradient(135deg, #7b2ff7, #1b0b3a); }
+.t-mitele { background: linear-gradient(135deg, #8a1060, #2a0a2a); }
+.t-livetv { background: linear-gradient(135deg, #1428a0, #050a3a); }
+.t-settings { background: linear-gradient(135deg, #5f6368, #222); }
+.t-tizentube .logo img, .t-switch .logo img { max-height: 70%; }
+
+/* Filas personalizadas (PSN, YouTube) */
+.prow { margin-top: 30px; }
+.prow-title { font-size: 28px; font-weight: 600; opacity: .85; margin-bottom: 14px; }
+.prow-items { display: flex; }
+.card {
+  position: relative; width: 300px; height: 169px; margin-right: 24px; border-radius: 12px; overflow: hidden;
+  background: #222; flex: none; transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.card img { width: 100%; height: 100%; object-fit: cover; }
+.card span {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 10px; font-size: 20px;
+  background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.85));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Aviso temporal */
+#toast {
+  position: absolute; left: 50%; top: 60px; transform: translateX(-50%);
+  padding: 20px 40px; border-radius: 40px; background: rgba(20,20,20,.92); font-size: 30px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.6); opacity: 0; transition: opacity 250ms ease; pointer-events: none;
+}
+#toast.show { opacity: 1; }

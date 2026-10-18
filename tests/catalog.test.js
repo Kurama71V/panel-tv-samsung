@@ -67,3 +67,9 @@ test('textos y rutas de imagen', function () {
     assert.ok(TILES[i].name, 'falta name en ' + TILES[i].id);
   }
 });
+
+test('todos los accesos tienen linea info (R8)', function () {
+  for (var i = 0; i < TILES.length; i++) {
+    assert.ok(TILES[i].info, 'falta info en ' + TILES[i].id);
+  }
+});
