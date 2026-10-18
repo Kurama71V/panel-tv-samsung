@@ -102,3 +102,32 @@ test('greeting(hour, minute): noches desde las 20:30', function () {
   assert.strictEqual(ui.greeting(20, 30), 'Buenas noches');
   assert.strictEqual(ui.greeting(23, 0), 'Buenas noches');
 });
+
+test('recentStrip: maximo 5 por defecto y respeta el orden', function () {
+  var games = [];
+  for (var i = 0; i < 8; i++) games.push({ title: 'G' + i, image: 'http://x/' + i + '.png' });
+  var out = ui.recentStrip(games);
+  assert.strictEqual(out.length, 5);
+  assert.strictEqual(out[0].title, 'G0');
+  assert.strictEqual(out[4].image, 'http://x/4.png');
+});
+
+test('recentStrip: descarta entradas sin image o con image no string', function () {
+  var out = ui.recentStrip([
+    { title: 'A', image: '' }, { title: 'B' }, { title: 'C', image: 5 },
+    null, { title: 'D', image: 'http://x/d.png' }
+  ]);
+  assert.deepStrictEqual(out, [{ title: 'D', image: 'http://x/d.png' }]);
+});
+
+test('recentStrip: entrada no-array devuelve []', function () {
+  assert.deepStrictEqual(ui.recentStrip(null), []);
+  assert.deepStrictEqual(ui.recentStrip({}), []);
+  assert.deepStrictEqual(ui.recentStrip(undefined), []);
+});
+
+test('recentStrip: max personalizado', function () {
+  var games = [];
+  for (var i = 0; i < 8; i++) games.push({ title: 'G' + i, image: 'u' + i });
+  assert.strictEqual(ui.recentStrip(games, 3).length, 3);
+});

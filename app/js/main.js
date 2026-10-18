@@ -142,15 +142,14 @@
       $('hero-name').textContent = tile.name;
       $('hero-info').textContent = tile.info;
       setBackground(tileBackground(tile), tile.background);
+      renderHeroRecent(tile);
     } else {
+      renderHeroRecent(null);
       var p = personal[state.row - 2];
       var item = p.items[state.col];
       el = p.elements[state.col];
       $('hero-name').textContent = item.title || '';
       $('hero-info').textContent = p.title;
-      var ps5Tile = tileById('ps5');
-      if (item.background) setBackground(item.background, ps5Tile.background);
-      else if (p.id === 'psn') setBackground(ps5Tile.background);
       var off = ui.rowOffset(state.col, CARD_W, CARD_GAP, ROW_VIEW_W, p.items.length);
       p.list.style.transform = 'translateX(' + (-off) + 'px)';
     }
@@ -181,8 +180,8 @@
     return null;
   }
 
-  // Filas personalizadas por id, pintadas siempre en este orden (PSN, luego YouTube).
-  var ROW_ORDER = ['psn', 'youtube'];
+  // Filas personalizadas por id, pintadas siempre en este orden (YouTube).
+  var ROW_ORDER = ['youtube'];
   var rowRegistry = {};
   // row = { title, items } o null para quitarla. Cada tarea solo toca su propia fila.
   function setRow(id, row) {
@@ -206,7 +205,7 @@
   function setRows(rowsData) {
     personal = ui.renderRows($('rows'), rowsData);
     // Modo compacto: con filas personalizadas todo se reduce para caber en 1080 px.
-    document.body.className = personal.length > 0 ? 'has-rows' : '';
+    document.body.className = (personal.length > 0 ? 'has-rows' : '') + (/hero-recent-on/.test(document.body.className) ? ' hero-recent-on' : '');
     var rows = [state.rows[0], state.rows[1]];
     for (var i = 0; i < personal.length; i++) {
       var ids = [];
@@ -270,22 +269,40 @@
     }
   }
 
-  // --- PSN: juegos recientes (fila + fondo de la tile PS5)
+  // --- PSN: juegos recientes (carátulas en el hero de la PS5 + fondo de la tile)
+  var psnGames = [];
+  function setHeroRecentOn(on) {
+    var c = document.body.className.replace(/ ?hero-recent-on/, '');
+    document.body.className = on ? (c ? c + ' ' : '') + 'hero-recent-on' : c;
+  }
+  // Rellena #hero-recent solo si `tile` es la PS5 y hay carátulas; si no, lo oculta.
+  function renderHeroRecent(tile) {
+    var box = $('hero-recent');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var strip = tile && tile.id === 'ps5' ? ui.recentStrip(psnGames, 5) : [];
+    if (!strip.length) { box.className = ''; setHeroRecentOn(false); return; }
+    var title = document.createElement('div');
+    title.className = 'rc-title';
+    title.textContent = 'Últimamente has jugado a:';
+    box.appendChild(title);
+    for (var i = 0; i < strip.length; i++) {
+      var img = document.createElement('img');
+      img.src = strip[i].image;
+      img.setAttribute('alt', strip[i].title || '');
+      box.appendChild(img);
+    }
+    box.className = 'show';
+    setHeroRecentOn(true);
+  }
+
   function showPsnGames(games) {
     var ps5 = tileById('ps5');
-    var items = [];
-    for (var i = 0; i < games.length; i++) {
-      var g = games[i];
-      items.push({
-        id: 'psn-' + g.id, title: g.title, image: g.image, background: g.background,
-        onSelect: function () { launcher.launchTile(ps5); }
-      });
-    }
-    ps5Background = games.length && games[0].background ? games[0].background : null;
-    setRow('psn', items.length ? { title: 'Tus juegos recientes', items: items } : null);
-    // Si la tile PS5 ya estaba enfocada, aplicar ya la carátula recién llegada.
+    psnGames = games || [];
+    ps5Background = psnGames.length && psnGames[0].background ? psnGames[0].background : null;
+    // Si la tile PS5 ya estaba enfocada, aplicar ya carátulas y fondo sin mover el foco.
     if (state.row < 2 && tileAt(state.row, state.col) === ps5) {
       setBackground(tileBackground(ps5), ps5.background);
+      renderHeroRecent(ps5);
     }
   }
 
@@ -322,7 +339,7 @@
     client.recentGames(function (err, games) {
       debug('recentGames err=' + (err ? err.code + ' ' + err.message : 'null') + ' games=' + (games ? games.length : 'null'));
       try {
-        if (err && err.code === 'AUTH_EXPIRED') setBanner('Renueva el token de PSN (pídeselo a Claude)');
+        setBanner(err && err.code === 'AUTH_EXPIRED' ? 'Renueva el token de PSN (pídeselo a Claude)' : '');
         if (games) showPsnGames(games);
         debug('rows=' + personal.length + ' body=' + document.body.className);
       } catch (e) { debug('show error ' + e.message); }

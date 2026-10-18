@@ -84,7 +84,20 @@
     return result;
   }
 
+  // Carátulas para el hero de la PS5: primeros `max` (5) juegos con `image` string no vacía.
+  function recentStrip(games, max) {
+    var out = [];
+    if (!Array.isArray(games)) return out;
+    var limit = max > 0 ? max : 5;
+    for (var i = 0; i < games.length && out.length < limit; i++) {
+      var g = games[i];
+      if (g && typeof g.image === 'string' && g.image) out.push({ title: g.title, image: g.image });
+    }
+    return out;
+  }
+
   var api = {
+    recentStrip: recentStrip,
     greeting: greeting,
     formatClock: formatClock,
     visibleRows: visibleRows,

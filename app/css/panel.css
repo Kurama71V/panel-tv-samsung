@@ -35,6 +35,21 @@ html, body {
 #hero-name { font-size: 120px; font-weight: 800; letter-spacing: 1px; line-height: 1.05; }
 #hero-info { font-size: 36px; opacity: .88; margin-top: 18px; }
 
+/* Juegos recientes dentro del hero de la PS5 (solo informativo, sin foco) */
+#hero-recent { display: none; margin-top: 22px; }
+#hero-recent.show { display: block; }
+#hero-recent .rc-title { font-size: 26px; opacity: .85; margin-bottom: 10px; }
+#hero-recent img {
+  height: 150px; width: auto; border-radius: 10px; margin-right: 16px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.6); vertical-align: top;
+}
+
+/* Con las carátulas visibles el hero se compacta para no pisar la cuadrícula */
+.hero-recent-on #hero { padding-top: 14px; }
+.hero-recent-on #hero-name { font-size: 96px; }
+.hero-recent-on #hero-info { font-size: 32px; margin-top: 10px; }
+.hero-recent-on #hero-recent { margin-top: 16px; }
+
 /* Cuadricula 5x2 */
 #grid {
   display: grid; grid-template-columns: repeat(5, 1fr);
