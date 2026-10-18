@@ -72,3 +72,12 @@ test('http: si open lanza, devuelve error sin excepción', function () {
   http.create(Bad)({ url: 'x' }, function (err) { got = err; });
   assert.strictEqual(got.code, 'NETWORK');
 });
+
+test('http: opts.timeout configura xhr.timeout (por defecto 15000)', function () {
+  var log = [];
+  var request = http.create(fakeXhrClass(log));
+  request({ url: 'https://x', timeout: 3000 }, function () {});
+  request({ url: 'https://x' }, function () {});
+  assert.strictEqual(log[0].timeout, 3000);
+  assert.strictEqual(log[1].timeout, 15000);
+});

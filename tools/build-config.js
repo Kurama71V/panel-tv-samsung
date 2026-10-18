@@ -29,7 +29,9 @@ const psn = psnCache && Array.isArray(psnCache.games)
       games: psnCache.games,
       generatedAt: Number(psnCache.generatedAt) || 0,
       authError: !!psnCache.authError,
-      npssoExpiresAt: Number(psnCache.npssoExpiresAt) || 0
+      npssoExpiresAt: Number(psnCache.npssoExpiresAt) || 0,
+      // Servicio del PC (tools/psn-service.js) que la TV consulta por la LAN al abrir el panel.
+      serviceUrl: 'http://' + (process.env.PANEL_PC_IP || '192.168.1.133') + ':8766/psn/games'
     }
   : null;
 

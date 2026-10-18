@@ -40,7 +40,7 @@ function writeCache(fields) {
   return next;
 }
 
-async function getRefreshToken(cfg, secrets) {
+async function getRefreshToken(cfg, secrets, log) {
   const saved = readJson(tokensFile);
   if (saved && saved.refreshToken && saved.refreshTokenExpiresAt > Date.now() + DAY) {
     secrets.push(saved.refreshToken);
@@ -57,28 +57,33 @@ async function getRefreshToken(cfg, secrets) {
     obtainedAt: Date.now()
   };
   fs.writeFileSync(tokensFile, JSON.stringify(out, null, 2));
-  if (!quiet) console.log('Nuevo refresh token (NPSSO) válido hasta ' + new Date(out.refreshTokenExpiresAt).toISOString().slice(0, 10));
+  if (!quiet) log('Nuevo refresh token (NPSSO) válido hasta ' + new Date(out.refreshTokenExpiresAt).toISOString().slice(0, 10));
   return out;
 }
 
-async function main() {
+// Refresca secrets/psn-cache.json. Reutilizable (CLI y tools/psn-service.js).
+// opts.log / opts.error: funciones de salida (por defecto mudas). Nunca imprime secretos.
+// -> { ok, count, authError, code } (code = código de salida del CLI: 0, 1, 2 o 3)
+async function refreshPsnCache(opts) {
+  const log = (opts && opts.log) || function () {};
+  const err = (opts && opts.error) || function () {};
   const cfg = readJson(psnFile);
   if (!cfg || !cfg.npsso) {
-    console.error('PSN: falta secrets/psn.json con { onlineId, npsso }.');
-    process.exit(1);
+    err('PSN: falta secrets/psn.json con { onlineId, npsso }.');
+    return { ok: false, count: 0, authError: false, code: 1 };
   }
   const npssoExpiresAt = cfg.npssoExpiresApprox ? Date.parse(cfg.npssoExpiresApprox) || 0 : 0;
   const secrets = [cfg.npsso];
 
   let saved;
   try {
-    saved = await getRefreshToken(cfg, secrets);
+    saved = await getRefreshToken(cfg, secrets, log);
   } catch (e) {
     writeCache({ authError: true, npssoExpiresAt });
-    console.error('PSN ERROR: Sony rechazó el NPSSO (probablemente caducado). Consigue uno nuevo en');
-    console.error('https://ca.account.sony.com/api/v1/ssocookie y guárdalo en secrets/psn.json. Detalle: ' +
+    err('PSN ERROR: Sony rechazó el NPSSO (probablemente caducado). Consigue uno nuevo en');
+    err('https://ca.account.sony.com/api/v1/ssocookie y guárdalo en secrets/psn.json. Detalle: ' +
       scrub(e && e.message, secrets).trim().split('\n')[0]);
-    process.exit(2);
+    return { ok: false, count: 0, authError: true, code: 2 };
   }
 
   let games;
@@ -92,18 +97,25 @@ async function main() {
   } catch (e) {
     // Fallo de red o de Sony: se conservan los juegos anteriores.
     writeCache({ npssoExpiresAt });
-    console.error('PSN AVISO: no se pudieron obtener los juegos (' + scrub(e && e.message, secrets).slice(0, 120) +
+    err('PSN AVISO: no se pudieron obtener los juegos (' + scrub(e && e.message, secrets).slice(0, 120) +
       '); se mantienen los anteriores.');
-    process.exit(3);
+    return { ok: false, count: 0, authError: false, code: 3 };
   }
 
   writeCache({ games, generatedAt: Date.now(), authError: false, npssoExpiresAt });
-  console.log('OK, refresh token válido hasta ' + new Date(saved.refreshTokenExpiresAt).toISOString().slice(0, 10) +
+  log('OK, refresh token válido hasta ' + new Date(saved.refreshTokenExpiresAt).toISOString().slice(0, 10) +
     '; ' + games.length + ' juegos recientes guardados' + (quiet && games[0] ? ' (último: ' + games[0].title + ')' : ''));
-  if (!quiet) for (const g of games) console.log('  - ' + g.title);
+  if (!quiet) for (const g of games) log('  - ' + g.title);
+  return { ok: true, count: games.length, authError: false, code: 0 };
 }
 
-main().catch(function (e) {
-  console.error('PSN ERROR inesperado: ' + String(e && e.message).slice(0, 200).replace(/[A-Za-z0-9_\-\.]{40,}/g, '[oculto]'));
-  process.exit(1);
-});
+module.exports = { refreshPsnCache };
+
+if (require.main === module) {
+  refreshPsnCache({ log: console.log, error: console.error }).then(function (r) {
+    process.exit(r.code);
+  }, function (e) {
+    console.error('PSN ERROR inesperado: ' + String(e && e.message).slice(0, 200).replace(/[A-Za-z0-9_\-\.]{40,}/g, '[oculto]'));
+    process.exit(1);
+  });
+}

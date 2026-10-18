@@ -132,3 +132,89 @@ test('psn: caché corrupta en storage no rompe nada', function () {
   assert.strictEqual(p.cached(), null);
   assert.strictEqual(run(p).err, null);
 });
+
+// --- servicio del PC (serviceUrl): segunda entrega con datos más nuevos
+
+var URL = 'http://192.168.1.133:8766/psn/games';
+
+function svcHttp(reply) {
+  var f = { calls: [] };
+  f.request = function (opts, cb) { f.calls.push(opts); cb(reply.err || null, reply.res); };
+  return f;
+}
+
+function svcRun(http, storage, cfg) {
+  var calls = [];
+  var p = psn.create(http, storage, clock, cfg);
+  p.recentGames(function (err, games) { calls.push({ err: err, games: games }); });
+  return { calls: calls, p: p };
+}
+
+function body(o) { return { status: 200, text: JSON.stringify(o) }; }
+
+test('psn servicio: datos más nuevos -> cb dos veces, caché actualizada, GET con timeout 3000', function () {
+  var fresh = { games: [game(5), game(6), game(7)], generatedAt: NOW, authError: false, npssoExpiresAt: NOW + 60 * DAY };
+  var http = svcHttp({ res: body(fresh) });
+  var storage = fakeStorage();
+  var r = svcRun(http, storage, config({ serviceUrl: URL }));
+  assert.strictEqual(http.calls.length, 1);
+  assert.strictEqual(http.calls[0].url, URL);
+  assert.strictEqual(http.calls[0].method, 'GET');
+  assert.strictEqual(http.calls[0].timeout, 3000);
+  assert.strictEqual(r.calls.length, 2);
+  assert.deepStrictEqual(r.calls[0].games, [game(1), game(2)]);
+  assert.strictEqual(r.calls[1].err, null);
+  assert.deepStrictEqual(r.calls[1].games, [game(5), game(6), game(7)]);
+  assert.deepStrictEqual(JSON.parse(storage.data['panel.psn.cache']).games, [game(5), game(6), game(7)]);
+  assert.strictEqual(JSON.parse(storage.data['panel.psn.cache']).generatedAt, NOW);
+});
+
+test('psn servicio: datos más viejos -> no se usan', function () {
+  var old = { games: [game(9)], generatedAt: NOW - 5 * DAY, authError: false, npssoExpiresAt: NOW + 60 * DAY };
+  var storage = fakeStorage();
+  var r = svcRun(svcHttp({ res: body(old) }), storage, config({ serviceUrl: URL }));
+  assert.strictEqual(r.calls.length, 1);
+  assert.deepStrictEqual(JSON.parse(storage.data['panel.psn.cache']).games, [game(1), game(2)]);
+});
+
+test('psn servicio: la caché más reciente que lo empaquetado gana y no se pisa', function () {
+  var cached = [game(8)];
+  var storage = fakeStorage({ 'panel.psn.cache': JSON.stringify({ at: NOW, games: cached, generatedAt: NOW - 1000 }) });
+  var r = svcRun(noHttp(), storage, config());
+  assert.deepStrictEqual(r.calls[0].games, cached);
+  assert.deepStrictEqual(JSON.parse(storage.data['panel.psn.cache']).games, cached);
+});
+
+test('psn servicio: fallos (red, 403, 503, JSON roto, forma rara) -> una sola llamada, sin excepción', function () {
+  var replies = [
+    { err: { code: 'NETWORK' } },
+    { res: { status: 403, text: '' } },
+    { res: { status: 503, text: '{"error":"NO_CACHE"}' } },
+    { res: { status: 200, text: '{no json' } },
+    { res: body({ games: 'x', generatedAt: NOW }) },
+    { res: body({ games: [], generatedAt: NOW }) },
+    { res: body(null) }
+  ];
+  for (var i = 0; i < replies.length; i++) {
+    var r = svcRun(svcHttp(replies[i]), fakeStorage(), config({ serviceUrl: URL }));
+    assert.strictEqual(r.calls.length, 1, 'caso ' + i);
+  }
+});
+
+test('psn servicio: http que lanza -> sin excepción', function () {
+  var http = { request: function () { throw new Error('boom'); } };
+  assert.strictEqual(svcRun(http, fakeStorage(), config({ serviceUrl: URL })).calls.length, 1);
+});
+
+test('psn servicio: sin serviceUrl no hay petición', function () {
+  var http = svcHttp({ res: body({}) });
+  svcRun(http, fakeStorage(), config());
+  assert.strictEqual(http.calls.length, 0);
+});
+
+test('psn servicio: authError nuevo del servicio -> AUTH_EXPIRED en la 2ª llamada', function () {
+  var s = { games: [game(1), game(2)], generatedAt: NOW - DAY, authError: true, npssoExpiresAt: NOW + 60 * DAY };
+  var r = svcRun(svcHttp({ res: body(s) }), fakeStorage(), config({ serviceUrl: URL }));
+  assert.strictEqual(r.calls.length, 2);
+  assert.strictEqual(r.calls[1].err.code, 'AUTH_EXPIRED');
+});

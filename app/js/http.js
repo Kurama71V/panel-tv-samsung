@@ -1,6 +1,6 @@
 (function (Panel, mod) {
   // Peticiones HTTP con XMLHttpRequest y callbacks (ES5, sin fetch ni Promise).
-  // request({ method, url, headers, body }, cb(err, { status, text })). Error de red / timeout /
+  // request({ method, url, headers, body, timeout? ms }, cb(err, { status, text })). Error de red / timeout /
   // status 0 -> err = { code: 'NETWORK' }. El callback se llama una sola vez.
   var TIMEOUT_MS = 15000;
 
@@ -22,7 +22,7 @@
         for (var k in headers) {
           if (Object.prototype.hasOwnProperty.call(headers, k)) xhr.setRequestHeader(k, headers[k]);
         }
-        xhr.timeout = TIMEOUT_MS;
+        xhr.timeout = opts.timeout || TIMEOUT_MS;
         xhr.onload = function () {
           if (!xhr.status) { netError('Sin respuesta'); return; }
           finish(null, { status: xhr.status, text: xhr.responseText });
