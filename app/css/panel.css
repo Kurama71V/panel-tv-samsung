@@ -114,3 +114,11 @@ html, body {
   box-shadow: 0 6px 24px rgba(0,0,0,.6); opacity: 0; transition: opacity 250ms ease; pointer-events: none;
 }
 #toast.show { opacity: 1; }
+
+/* Aviso persistente (p. ej. token de PSN caducado) */
+#banner {
+  position: absolute; right: 40px; bottom: 30px; max-width: 900px;
+  padding: 14px 28px; border-radius: 12px; background: rgba(176,96,0,.92); font-size: 24px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.6); display: none; pointer-events: none;
+}
+#banner.show { display: block; }

@@ -4,5 +4,8 @@
   "private": true,
   "scripts": {
     "test": "node --test"
+  },
+  "devDependencies": {
+    "psn-api": "^2.18.1"
   }
 }

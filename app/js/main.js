@@ -74,7 +74,8 @@
   var bgWanted = null;
   var bgShown = null;
   var bgTimer = null;
-  function setBackground(url) {
+  // `fallback`: fondo alternativo si `url` no carga (p. ej. carátula remota sin red).
+  function setBackground(url, fallback) {
     bgWanted = url;
     if (bgTimer) clearTimeout(bgTimer);
     // Pequena espera para no decodificar cada fondo al recorrer rapido la cuadricula.
@@ -89,6 +90,9 @@
         layers[activeLayer].className = 'bg-layer';
         activeLayer = next;
         bgShown = url;
+      };
+      img.onerror = function () {
+        if (bgWanted === url && fallback && fallback !== url) setBackground(fallback);
       };
       img.src = url;
     }, bgShown === null ? 0 : 120);
@@ -137,13 +141,14 @@
       el = tileEls[state.row * COLS + state.col];
       $('hero-name').textContent = tile.name;
       $('hero-info').textContent = tile.info;
-      setBackground(tile.background);
+      setBackground(tileBackground(tile), tile.background);
     } else {
       var p = personal[state.row - 2];
       var item = p.items[state.col];
       el = p.elements[state.col];
       $('hero-name').textContent = item.title || '';
       $('hero-info').textContent = p.title;
+      if (item.background) setBackground(item.background, tileById('ps5').background);
       var off = ui.rowOffset(state.col, CARD_W, CARD_GAP, ROW_VIEW_W, p.items.length);
       p.list.style.transform = 'translateX(' + (-off) + 'px)';
     }
@@ -163,7 +168,39 @@
     }
   }
 
-  // Punto de entrada para las filas personalizadas (Tareas 6-7).
+  // Fondo de una tile: la de PS5 usa la carátula del juego de PSN más reciente si la hay.
+  var ps5Background = null;
+  function tileBackground(tile) {
+    if (tile.id === 'ps5' && ps5Background) return ps5Background;
+    return tile.background;
+  }
+  function tileById(id) {
+    for (var i = 0; i < TILES.length; i++) if (TILES[i].id === id) return TILES[i];
+    return null;
+  }
+
+  // Filas personalizadas por id, pintadas siempre en este orden (PSN, luego YouTube).
+  var ROW_ORDER = ['psn', 'youtube'];
+  var rowRegistry = {};
+  // row = { title, items } o null para quitarla. Cada tarea solo toca su propia fila.
+  function setRow(id, row) {
+    rowRegistry[id] = row || null;
+    var data = [];
+    for (var i = 0; i < ROW_ORDER.length; i++) {
+      var r = rowRegistry[ROW_ORDER[i]];
+      if (r) data.push({ id: ROW_ORDER[i], title: r.title, items: r.items });
+    }
+    setRows(data);
+  }
+
+  // Aviso persistente (texto vacío/null lo oculta).
+  function setBanner(text) {
+    var el = $('banner');
+    el.textContent = text || '';
+    el.className = text ? 'show' : '';
+  }
+
+  // Punto de entrada para las filas personalizadas (Tareas 6-7). Preferir setRow(id, row).
   function setRows(rowsData) {
     personal = ui.renderRows($('rows'), rowsData);
     // Modo compacto: con filas personalizadas todo se reduce para caber en 1080 px.
@@ -226,6 +263,39 @@
     }
   }
 
+  // --- PSN: juegos recientes (fila + fondo de la tile PS5)
+  function showPsnGames(games) {
+    var ps5 = tileById('ps5');
+    var items = [];
+    for (var i = 0; i < games.length; i++) {
+      var g = games[i];
+      items.push({
+        id: 'psn-' + g.id, title: g.title, image: g.image, background: g.background,
+        onSelect: function () { launcher.launchTile(ps5); }
+      });
+    }
+    ps5Background = games.length && games[0].background ? games[0].background : null;
+    setRow('psn', items.length ? { title: 'Tus juegos recientes', items: items } : null);
+  }
+
+  function loadPsn() {
+    var cfg = Panel.config || {};
+    if (!cfg.psn || !Panel.psn || !Panel.http) return;
+    var client;
+    try {
+      client = Panel.psn.create(Panel.http, safeStorage(), function () { return Date.now(); }, cfg.psn);
+      var cached = client.cached();
+      if (cached) showPsnGames(cached);
+    } catch (e) { return; }
+    // Una sola consulta por arranque del panel (Sony limita peticiones: HTTP 429).
+    client.recentGames(function (err, games) {
+      try {
+        if (err && err.code === 'AUTH_EXPIRED') setBanner('Renueva el token de PSN (pídeselo a Claude)');
+        if (games) showPsnGames(games);
+      } catch (e) { /* la cuadricula sigue funcionando */ }
+    });
+  }
+
   function start() {
     buildGrid();
     refreshHeader();
@@ -238,8 +308,10 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) { refreshHeader(); refreshHdmi(); }
     });
+    // Lo personalizado se carga después de pintar la cuadricula (arranque rápido).
+    setTimeout(loadPsn, 0);
   }
 
-  Panel.main = { setRows: setRows, toast: toast };
+  Panel.main = { setRows: setRows, setRow: setRow, setBanner: setBanner, toast: toast };
   start();
 })(Panel);
