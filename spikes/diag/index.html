@@ -44,8 +44,8 @@ try {
   tizen.tvwindow.getAvailableWindows(function (w) { log('tvwindow windows: ' + JSON.stringify(w)); },
     function (e) { log('tvwindow windows ERROR: ' + e.message); });
 } catch (e) { log('tvwindow EXC: ' + e.message); }
-try { tizen.tvinputdevice.registerKeyBatch(['0', '1', '2', '3', '4', '5']); } catch (e) { log('registerKey EXC: ' + e.message); }
-log('Pulsa 1 = tvwindow HDMI4 | 2 = WS local KEY_HDMI4 | 3 = WS local wss 8002 | 4 = abrir menu Source');
+try { tizen.tvinputdevice.registerKeyBatch(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']); } catch (e) { log('registerKey EXC: ' + e.message); }
+log('6/7 = TizenTube/YouTube PAYLOAD | 8/9 = TizenTube/YouTube URI | 0 = ver log');
 
 function findSource(type, number, cb) {
   tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
@@ -98,7 +98,43 @@ function testSourceApp() {
   } catch (e) { log('Source EXC ' + e.message); }
 }
 
+// R4: network reachability from the TV (CORS)
+function probe(method, url, body) {
+  try {
+    var x = new XMLHttpRequest();
+    x.open(method, url, true);
+    if (body) x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.onload = function () { log('R4 ' + method + ' ' + url + ' -> ' + x.status + ' ' + String(x.responseText).slice(0, 80).replace(/\s+/g, ' ')); };
+    x.onerror = function () { log('R4 ' + method + ' ' + url + ' -> NETWORK/CORS ERROR status=' + x.status); };
+    x.send(body || null);
+  } catch (e) { log('R4 EXC ' + url + ' ' + e.message); }
+}
+setTimeout(function () {
+  probe('GET', 'https://ca.account.sony.com/api/v1/ssocookie');
+  probe('POST', 'https://ca.account.sony.com/api/authz/v3/oauth/token', 'grant_type=refresh_token&refresh_token=x');
+  probe('POST', 'https://oauth2.googleapis.com/device/code', 'client_id=x&scope=https://www.googleapis.com/auth/youtube.readonly');
+  probe('GET', 'https://www.youtube.com/feeds/videos.xml?channel_id=UC_x5XG1OV2P6uZZ5FSM9Ttw');
+  probe('GET', 'https://m.np.playstation.com/api/gamelist/v2/users/me/titles');
+}, 1500);
+
+// R5: deep link a video
+var VID = 'dQw4w9WgXcQ';
+function deepLink(appId, useUri) {
+  try {
+    var data = useUri ? [] : [new tizen.ApplicationControlData('PAYLOAD', ['{"values":"v=' + VID + '"}'])];
+    var ac = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view',
+      useUri ? 'https://www.youtube.com/watch?v=' + VID : null, null, null, data);
+    tizen.application.launchAppControl(ac, appId,
+      function () { log('R5 launched ' + appId + (useUri ? ' (uri)' : ' (PAYLOAD)')); },
+      function (e) { log('R5 ERROR ' + appId + ' ' + e.name + ' ' + e.message); });
+  } catch (e) { log('R5 EXC ' + e.message); }
+}
+
 document.addEventListener('keydown', function (ev) {
+  if (ev.keyCode === 54) deepLink('xvvl3S1TT1.TizenTubeStandalone', false); // 6
+  if (ev.keyCode === 55) deepLink('9Ur5IzDKqV.TizenYouTube', false);        // 7
+  if (ev.keyCode === 56) deepLink('xvvl3S1TT1.TizenTubeStandalone', true);  // 8
+  if (ev.keyCode === 57) deepLink('9Ur5IzDKqV.TizenYouTube', true);         // 9
   log('key ' + ev.keyCode);
   if (ev.keyCode === 10009 || ev.keyCode === 48) { // Back or 0: show the log again
     document.body.style.visibility = 'visible';

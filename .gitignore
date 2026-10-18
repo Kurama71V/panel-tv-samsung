@@ -1,2 +1,9 @@
 secrets/
 .superpowers/
+out/
+app/js/config.local.js
+spikes/tv-log.txt
+spikes/out/
+app/author-signature.xml
+app/signature1.xml
+app/.manifest.tmp
