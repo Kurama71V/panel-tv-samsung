@@ -73,8 +73,9 @@ El usuario quiere que, al encender su TV, aparezca una pantalla propia, ligera y
 - **R1 – Arranque automático**: Tizen no permite cambiar el launcher. Opción principal: ajuste "Ejecutar automáticamente la última aplicación", pero si la última app fue Netflix, abrirá Netflix. Hay que probar qué hace realmente la TV y qué alternativas hay (p. ej. que el panel sea el primer elemento de la barra Home para que siempre esté a 1 pulsación). Resultado posible: "casi siempre" en vez de "siempre"; se informará al usuario.
 - ~~**R2 – Cambio de fuente HDMI**~~ ✅ Resuelto (ver §7).
 - ~~**R3 – Certificado**~~ ✅ Resuelto: perfil `panel-tv` (certificado Samsung en `C:\Users\victo\SamsungCertificate\panel-tv`, DUID `U7CA2HLY7MNWY`). La TV acepta apps firmadas con él. Firmar siempre con este perfil (una app no se puede actualizar con otro certificado).
-- **R4 – CORS/peticiones** desde la app a Sony/Google en Tizen 5 (`<access origin>` en config.xml).
-- **R5 – Deep link de vídeo** en TizenTube/YouTube.
+- **R1 – resultado (spike 2026-10-18):** con "Ejecutar automáticamente la última aplicación" activado, la TV reabre la última app abierta: si se apagó en el panel (o en una consola, porque el panel se cierra al cambiar de HDMI) aparece el panel; si se apagó dentro de Netflix, vuelve Netflix. Mitigación: Panel TV el primero en la barra Home.
+- ~~**R4 – CORS/peticiones**~~ ✅ Resuelto: desde la TV se leen respuestas de `ca.account.sony.com`, `m.np.playstation.com`, `oauth2.googleapis.com` y los RSS de YouTube.
+- **R5 – resultado:** ningún deep link (`PAYLOAD` ni URI) abre un vídeo concreto: YouTube oficial abre su inicio y TizenTube no se pudo comprobar (no funciona con la IP de desarrollo apuntando al PC). v1: seleccionar un vídeo abre TizenTube sin vídeo concreto; reprobar con Host PC IP `127.0.0.1` en la tarea final.
 
 ## 9. Lo que necesita el usuario
 
