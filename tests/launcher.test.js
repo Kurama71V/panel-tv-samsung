@@ -90,7 +90,7 @@ test('hdmi: fuente inexistente -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
   assert.strictEqual(f.exits, 0);
   assert.strictEqual(l.isBusy(), false);
 });
@@ -100,7 +100,7 @@ test('hdmi: setSource falla -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
   assert.strictEqual(f.exits, 0);
   assert.strictEqual(l.isBusy(), false);
 });
@@ -110,7 +110,7 @@ test('hdmi: VIDEOSOURCE falla -> respaldo y onError', function () {
   var l = launcher.create(f.tizen, h);
   l.launchTile(tile('ps5'));
   assert.deepStrictEqual(f.launched, ['com.samsung.tv.coba.source']);
-  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a ' + tile('ps5').name]);
+  assert.deepStrictEqual(h.errors, ['No se pudo cambiar a PlayStation 5']);
 });
 
 test('dos launchTile seguidos: el segundo devuelve false', function () {
@@ -143,4 +143,37 @@ test('connectedHdmi con error devuelve []', function () {
   var f = fakeTizen({ vsFails: true }); var got;
   launcher.connectedHdmi(f.tizen, function (n) { got = n; });
   assert.deepStrictEqual(got, []);
+});
+
+test('app: un onLaunched que lanza no dispara "No se pudo abrir"', function () {
+  var f = fakeTizen(); var errors = [];
+  var l = launcher.create(f.tizen, {
+    onError: function (m) { errors.push(m); },
+    onLaunched: function () { throw new Error('fallo del hook'); }
+  });
+  assert.strictEqual(l.launchTile(tile('hbo')), true);
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(l.isBusy(), false);
+});
+
+test('hdmi: un onLaunched que lanza no impide exit ni dispara el fallback', function () {
+  var f = fakeTizen(); var errors = [];
+  var l = launcher.create(f.tizen, {
+    onError: function (m) { errors.push(m); },
+    onLaunched: function () { throw new Error('fallo del hook'); }
+  });
+  l.launchTile(tile('ps5'));
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(f.exits, 1);
+  assert.deepStrictEqual(f.launched, []);
+});
+
+test('hdmi: un exit() que lanza no dispara el fallback', function () {
+  var f = fakeTizen(); var h = hooks();
+  f.tizen.application.getCurrentApplication = function () { return { exit: function () { throw new Error('exit'); } }; };
+  var l = launcher.create(f.tizen, h);
+  l.launchTile(tile('ps5'));
+  assert.deepStrictEqual(h.errors, []);
+  assert.deepStrictEqual(h.launched, ['ps5']);
+  assert.deepStrictEqual(f.launched, []);
 });

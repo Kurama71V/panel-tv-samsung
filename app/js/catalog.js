@@ -1,7 +1,7 @@
 (function (Panel, mod) {
   // Catalogo de accesos del panel: orden de la cuadricula y datos de cada tile.
   var TILES = [
-    { id: 'ps5', name: 'PS5', kind: 'hdmi', hdmi: 4, info: 'HDMI 4 · Modo juego',
+    { id: 'ps5', name: 'PlayStation 5', kind: 'hdmi', hdmi: 4, info: 'HDMI 4 · Modo juego',
       logo: 'img/logos/ps5.png', background: 'img/bg/ps5.jpg', accent: '#0070d1' },
     { id: 'switch', name: 'Nintendo Switch', kind: 'hdmi', hdmi: 1, info: 'HDMI 1',
       logo: 'img/logos/switch.png', background: 'img/bg/switch.jpg', accent: '#e60012' },

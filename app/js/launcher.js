@@ -4,6 +4,11 @@
 
   function noop() {}
 
+  // Los hooks del llamador no deciden el fallback: un throw suyo se ignora aquí.
+  function safe(fn, arg) {
+    try { fn(arg); } catch (e) { /* fallo del hook */ }
+  }
+
   function findHdmi(v, number) {
     var all = (v.connected || []).concat(v.disconnected || []);
     for (var i = 0; i < all.length; i++) {
@@ -21,7 +26,7 @@
     function launchApp(tile) {
       tizenApi.application.launch(tile.appId, function () {
         busy = false;
-        onLaunched(tile);
+        safe(onLaunched, tile);
       }, function () {
         busy = false;
         onError('No se pudo abrir ' + tile.name);
@@ -45,8 +50,8 @@
           if (!src) { hdmiFail(tile); return; }
           try {
             tizenApi.tvwindow.setSource(src, function () {
-              onLaunched(tile);
-              tizenApi.application.getCurrentApplication().exit();
+              safe(onLaunched, tile);
+              safe(function () { tizenApi.application.getCurrentApplication().exit(); });
             }, function () { hdmiFail(tile); });
           } catch (e) { hdmiFail(tile); }
         }, function () { hdmiFail(tile); });

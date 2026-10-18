@@ -123,7 +123,25 @@
     return parts.join(' · ');
   }
 
+  // className con `name` añadida (on) o quitada, sin tocar las demás clases.
+  function setClass(className, name, on) {
+    var parts = String(className || '').split(/\s+/);
+    var out = [];
+    var has = false;
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      if (parts[i] === name) {
+        if (!on || has) continue;
+        has = true;
+      }
+      out.push(parts[i]);
+    }
+    if (on && !has) out.push(name);
+    return out.join(' ');
+  }
+
   var api = {
+    setClass: setClass,
     recentStrip: recentStrip,
     formatPlayStats: formatPlayStats,
     formatProfile: formatProfile,

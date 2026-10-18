@@ -166,3 +166,14 @@ test('recentStrip: incluye el texto de horas/trofeos de cada juego', function ()
   assert.strictEqual(out[0].stats, '48 h · 63 %');
   assert.strictEqual(out[1].stats, '');
 });
+
+test('setClass: añade o quita una clase sin pisar las demás', function () {
+  assert.strictEqual(ui.setClass('', 'has-rows', true), 'has-rows');
+  assert.strictEqual(ui.setClass('hero-recent-on', 'has-rows', true), 'hero-recent-on has-rows');
+  assert.strictEqual(ui.setClass('has-rows hero-recent-on', 'has-rows', true), 'has-rows hero-recent-on');
+  assert.strictEqual(ui.setClass('has-rows hero-recent-on', 'has-rows', false), 'hero-recent-on');
+  assert.strictEqual(ui.setClass('a hero-recent-on b', 'hero-recent-on', false), 'a b');
+  assert.strictEqual(ui.setClass('has-rows-x', 'has-rows', false), 'has-rows-x');
+  assert.strictEqual(ui.setClass('has-rows-x', 'has-rows', true), 'has-rows-x has-rows');
+  assert.strictEqual(ui.setClass(undefined, 'x', false), '');
+});

@@ -58,6 +58,7 @@ test('textos y rutas de imagen', function () {
   assert.strictEqual(byId('ps5').info, 'HDMI 4 · Modo juego');
   assert.strictEqual(byId('switch').info, 'HDMI 1');
   assert.strictEqual(byId('tizentube').info, 'YouTube sin anuncios');
+  assert.strictEqual(byId('ps5').name, 'PlayStation 5');
   assert.strictEqual(byId('livetv').name, 'TV');
   assert.strictEqual(byId('settings').name, 'Ajustes');
   for (var i = 0; i < TILES.length; i++) {

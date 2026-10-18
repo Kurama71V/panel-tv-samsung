@@ -79,3 +79,34 @@ test('sin profile en la caché -> la respuesta no lo incluye', function () {
   assert.ok(!('profile' in data));
   assert.deepStrictEqual(data.games, [{ id: 'T1', title: 'A' }]);
 });
+
+test('pick valida la forma por campo: level/platinum/playMinutes enteros >= 0, trophyPercent 0-100', function () {
+  var cache = {
+    games: [
+      { id: 'T1', title: 'A', image: 'i', background: null, playMinutes: 120, trophyPercent: 100 },
+      { id: 'T2', title: 'B', playMinutes: -5, trophyPercent: 140 },
+      { id: 'T3', title: 'C', playMinutes: 12.5, trophyPercent: -1 },
+      { id: 'T4', title: 'D', playMinutes: 0, trophyPercent: 0 },
+      { id: 5, title: 7, image: 3, playMinutes: '60', trophyPercent: null }
+    ],
+    generatedAt: 5, authError: false, npssoExpiresAt: 9,
+    profile: { level: -1, platinum: 2.5 }
+  };
+  var data = JSON.parse(call(cache, get('/psn/games')).body);
+  assert.deepStrictEqual(data.games, [
+    { id: 'T1', title: 'A', image: 'i', background: null, playMinutes: 120, trophyPercent: 100 },
+    { id: 'T2', title: 'B' },
+    { id: 'T3', title: 'C' },
+    { id: 'T4', title: 'D', playMinutes: 0, trophyPercent: 0 },
+    {}
+  ]);
+  assert.ok(!('profile' in data));
+  var ok = JSON.parse(call({ games: [], generatedAt: 1, profile: { level: 0, platinum: 12 } }, get('/psn/games')).body);
+  assert.deepStrictEqual(ok.profile, { level: 0, platinum: 12 });
+});
+
+test('refreshLogLine: incluye el code cuando el refresco falla', function () {
+  assert.strictEqual(svc.refreshLogLine({ ok: true, count: 8, authError: false, code: 0 }), 'refresh ok=true juegos=8 authError=false');
+  assert.strictEqual(svc.refreshLogLine({ ok: false, count: 0, authError: true, code: 2 }), 'refresh ok=false juegos=0 authError=true code=2');
+  assert.strictEqual(svc.refreshLogLine({ ok: false, count: 0, authError: false, code: 3 }), 'refresh ok=false juegos=0 authError=false code=3');
+});

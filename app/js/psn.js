@@ -137,11 +137,19 @@
       return c ? c.games : null;
     }
 
+    // Si los datos nuevos no traen profile, se conserva el que hubiera en la caché.
     function save(games, meta) {
       try {
+        var profile = meta.profile;
+        if (!profile) {
+          try {
+            var prev = JSON.parse(storage.getItem(CACHE_KEY) || 'null');
+            profile = validProfile(prev && prev.profile);
+          } catch (e) { profile = null; }
+        }
         storage.setItem(CACHE_KEY, JSON.stringify({
           at: now(), games: games, generatedAt: meta.generatedAt,
-          authError: !!meta.authError, npssoExpiresAt: meta.npssoExpiresAt, profile: meta.profile
+          authError: !!meta.authError, npssoExpiresAt: meta.npssoExpiresAt, profile: profile
         }));
       } catch (e) { /* lleno */ }
     }

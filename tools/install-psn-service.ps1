@@ -27,8 +27,26 @@ if ($FirewallOnly) {
     exit 0
 }
 
+# Stop-ScheduledTask para el powershell de la tarea pero no el node hijo: matar el node que escucha en 8766.
+function Stop-PsnNode {
+    $conns = @(Get-NetTCPConnection -LocalPort 8766 -State Listen -ErrorAction SilentlyContinue)
+    foreach ($c in $conns) {
+        $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+        if ($p -and $p.ProcessName -eq 'node') {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Write-Host "Proceso node $($p.Id) en :8766 detenido."
+        }
+    }
+    for ($i = 0; $i -lt 20; $i++) {
+        if (-not (Get-NetTCPConnection -LocalPort 8766 -State Listen -ErrorAction SilentlyContinue)) { return }
+        Start-Sleep -Milliseconds 250
+    }
+    Write-Host 'AVISO: el puerto 8766 sigue ocupado.'
+}
+
 if ($Uninstall) {
     Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Stop-PsnNode
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     Write-Host "Tarea '$taskName' eliminada."
 } else {
@@ -42,6 +60,7 @@ if ($Uninstall) {
         -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5) -StartWhenAvailable
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    Stop-PsnNode
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal | Out-Null
     Start-ScheduledTask -TaskName $taskName

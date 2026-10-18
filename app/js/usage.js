@@ -18,7 +18,8 @@
   function ago(ms) {
     if (ms < HOUR) return 'hace ' + Math.max(1, Math.floor(ms / MIN)) + ' min';
     if (ms < DAY) return 'hace ' + Math.floor(ms / HOUR) + ' h';
-    return 'hace ' + Math.floor(ms / DAY) + ' días';
+    var days = Math.floor(ms / DAY);
+    return 'hace ' + days + (days === 1 ? ' día' : ' días');
   }
 
   function create(storage, now) {

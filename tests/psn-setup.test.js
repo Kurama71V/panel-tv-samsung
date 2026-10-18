@@ -41,3 +41,20 @@ test('profileFrom: trophyLevel (string) y platinos', function () {
   assert.strictEqual(setup.profileFrom({}), null);
   assert.strictEqual(setup.profileFrom(null), null);
 });
+
+test('addTrophyPercent: con varios sets de trofeos usa el progress máximo', function () {
+  var games = [{ id: 'KH' }];
+  var resp = { titles: [
+    { npTitleId: 'KH', trophyTitles: [{ progress: 4 }, { progress: 'x' }, { progress: 87.6 }, { progress: 30 }] }
+  ] };
+  assert.deepStrictEqual(setup.addTrophyPercent(games, resp), [{ id: 'KH', trophyPercent: 88 }]);
+});
+
+test('trophyTitleIds: los 5 primeros juegos con imagen (los que pinta recentStrip)', function () {
+  var games = [
+    { id: 'A', image: 'a' }, { id: 'B', image: null }, { id: 'C', image: 'c' }, { id: 'D', image: '' },
+    { id: 'E', image: 'e' }, { id: 'F', image: 'f' }, { id: 'G', image: 'g' }, { id: 'H', image: 'h' }
+  ];
+  assert.deepStrictEqual(setup.trophyTitleIds(games), ['A', 'C', 'E', 'F', 'G']);
+  assert.deepStrictEqual(setup.trophyTitleIds([]), []);
+});

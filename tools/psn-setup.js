@@ -6,8 +6,8 @@
 //    hace el intercambio NPSSO -> código -> tokens (psn-api).
 //  - Si Sony rechaza el NPSSO, marca authError en la caché (la TV muestra el aviso).
 //  - Extras (Task 6d): minutos jugados (playDuration de la misma lista), % de trofeos de los 5
-//    primeros juegos (una llamada por lotes) y nivel/platinos del perfil (una llamada). Si fallan,
-//    los juegos se guardan igual sin esos campos (el perfil anterior se conserva).
+//    primeros juegos con imagen, el máximo de sus sets (una llamada por lotes) y nivel/platinos
+//    del perfil (una llamada). Si fallan, los juegos se guardan igual sin esos campos (el perfil anterior se conserva).
 //  - --deploy: salida corta (lo llama deploy.ps1).
 // NUNCA imprime tokens ni el NPSSO.
 'use strict';
@@ -69,13 +69,25 @@ function addTrophyPercent(games, resp) {
   const byId = {};
   const list = resp && Array.isArray(resp.titles) ? resp.titles : [];
   for (const t of list) {
-    const tt = t && Array.isArray(t.trophyTitles) ? t.trophyTitles[0] : null;
-    const p = tt ? tt.progress : null;
-    if (typeof p === 'number' && isFinite(p) && p >= 0 && p <= 100) byId[t.npTitleId] = Math.round(p);
+    // Un juego puede tener varios sets (p. ej. KINGDOM HEARTS Collection): se usa el máximo.
+    const sets = t && Array.isArray(t.trophyTitles) ? t.trophyTitles : [];
+    let best = null;
+    for (const tt of sets) {
+      const p = tt ? tt.progress : null;
+      if (typeof p === 'number' && isFinite(p) && p >= 0 && p <= 100 && (best === null || p > best)) best = p;
+    }
+    if (best !== null) byId[t.npTitleId] = Math.round(best);
   }
   return games.map(function (g) {
     return byId[g.id] === undefined ? g : Object.assign({}, g, { trophyPercent: byId[g.id] });
   });
+}
+
+// ids cuyos trofeos se piden: los 5 primeros juegos con imagen (los que pinta ui.recentStrip).
+const TROPHY_GAMES = 5;
+function trophyTitleIds(games) {
+  return games.filter(function (g) { return g && typeof g.image === 'string' && g.image; })
+    .slice(0, TROPHY_GAMES).map(function (g) { return g.id; });
 }
 
 // getUserTrophyProfileSummary -> { level, platinum } (solo los válidos) o null.
@@ -158,8 +170,8 @@ async function refreshPsnCache(opts) {
   const extraErrors = [];
   if (games.length) {
     try {
-      const ids = games.slice(0, 5).map(function (g) { return g.id; }).join(',');
-      games = addTrophyPercent(games, await psn.getUserTrophiesForSpecificTitle(auth, 'me', { npTitleIds: ids }));
+      const ids = trophyTitleIds(games).join(',');
+      if (ids) games = addTrophyPercent(games, await psn.getUserTrophiesForSpecificTitle(auth, 'me', { npTitleIds: ids }));
     } catch (e) {
       extraErrors.push('trofeos: ' + scrub(e && e.message, secrets).slice(0, 120));
     }
@@ -187,7 +199,7 @@ async function refreshPsnCache(opts) {
   return { ok: true, count: games.length, authError: false, code: 0 };
 }
 
-module.exports = { refreshPsnCache, parsePlayDuration, addPlayMinutes, addTrophyPercent, profileFrom };
+module.exports = { refreshPsnCache, parsePlayDuration, addPlayMinutes, addTrophyPercent, trophyTitleIds, profileFrom };
 
 if (require.main === module) {
   refreshPsnCache({ log: console.log, error: console.error }).then(function (r) {

@@ -44,31 +44,31 @@ test('usage: label en formato minutos', function () {
   var storage = fakeStorage();
   var u = usage.create(storage, clock(0));
   u.record('ps5');
-  assert.strictEqual(u.label(30 * MIN), 'Última vez: PS5, hace 30 min');
-  assert.strictEqual(u.label(59 * MIN + 59 * 1000), 'Última vez: PS5, hace 59 min');
+  assert.strictEqual(u.label(30 * MIN), 'Última vez: PlayStation 5, hace 30 min');
+  assert.strictEqual(u.label(59 * MIN + 59 * 1000), 'Última vez: PlayStation 5, hace 59 min');
 });
 
 test('usage: label mínimo 1 min para menos de un minuto', function () {
   var storage = fakeStorage();
   var u = usage.create(storage, clock(0));
   u.record('ps5');
-  assert.strictEqual(u.label(10 * 1000), 'Última vez: PS5, hace 1 min');
+  assert.strictEqual(u.label(10 * 1000), 'Última vez: PlayStation 5, hace 1 min');
 });
 
 test('usage: label en formato horas', function () {
   var storage = fakeStorage();
   var u = usage.create(storage, clock(0));
   u.record('ps5');
-  assert.strictEqual(u.label(2 * HOUR), 'Última vez: PS5, hace 2 h');
-  assert.strictEqual(u.label(23 * HOUR + 59 * MIN), 'Última vez: PS5, hace 23 h');
+  assert.strictEqual(u.label(2 * HOUR), 'Última vez: PlayStation 5, hace 2 h');
+  assert.strictEqual(u.label(23 * HOUR + 59 * MIN), 'Última vez: PlayStation 5, hace 23 h');
 });
 
-test('usage: label en formato días', function () {
+test('usage: label en formato días (singular con 1 día)', function () {
   var storage = fakeStorage();
   var u = usage.create(storage, clock(0));
   u.record('ps5');
-  assert.strictEqual(u.label(DAY), 'Última vez: PS5, hace 1 días');
-  assert.strictEqual(u.label(3 * DAY + 5 * HOUR), 'Última vez: PS5, hace 3 días');
+  assert.strictEqual(u.label(DAY), 'Última vez: PlayStation 5, hace 1 día');
+  assert.strictEqual(u.label(3 * DAY + 5 * HOUR), 'Última vez: PlayStation 5, hace 3 días');
 });
 
 test('usage: label usa el nombre real del tile y el id si no existe', function () {

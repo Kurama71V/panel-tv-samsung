@@ -33,15 +33,26 @@ function readCache() {
   try { return JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch (e) { return null; }
 }
 
-const GAME_FIELDS = ['id', 'title', 'image', 'background', 'playMinutes', 'trophyPercent'];
-const PROFILE_FIELDS = ['level', 'platinum'];
+function isCount(v) { return Number.isInteger(v) && v >= 0; }
+function isString(v) { return typeof v === 'string'; }
+function isStringOrNull(v) { return v === null || typeof v === 'string'; }
+
+// Lista blanca de campos, cada uno con su validador de forma.
+const GAME_FIELDS = {
+  id: isString,
+  title: isString,
+  image: isStringOrNull,
+  background: isStringOrNull,
+  playMinutes: isCount,
+  trophyPercent: function (v) { return isCount(v) && v <= 100; }
+};
+const PROFILE_FIELDS = { level: isCount, platinum: isCount };
 
 function pick(src, fields) {
   const out = {};
   if (!src || typeof src !== 'object') return out;
-  for (const k of fields) {
-    const v = src[k];
-    if (typeof v === 'string' || (typeof v === 'number' && isFinite(v)) || v === null) out[k] = v;
+  for (const k of Object.keys(fields)) {
+    if (fields[k](src[k])) out[k] = src[k];
   }
   return out;
 }
@@ -85,6 +96,11 @@ function log(line) {
   } catch (e) { /* sin log */ }
 }
 
+// Línea de log de un refresco; con fallo incluye el code (1 sin config, 2 NPSSO, 3 red/Sony).
+function refreshLogLine(r) {
+  return 'refresh ok=' + r.ok + ' juegos=' + r.count + ' authError=' + r.authError + (r.ok ? '' : ' code=' + r.code);
+}
+
 function start() {
   const { refreshPsnCache } = require('./psn-setup.js');
   let running = false;
@@ -93,7 +109,7 @@ function start() {
     running = true;
     try {
       const r = await refreshPsnCache();
-      log('refresh ok=' + r.ok + ' juegos=' + r.count + ' authError=' + r.authError);
+      log(refreshLogLine(r));
     } catch (e) {
       log('refresh fallo inesperado: ' + String(e && e.message).slice(0, 120).replace(/[A-Za-z0-9_\-\.]{40,}/g, '[oculto]'));
     } finally {
@@ -107,6 +123,6 @@ function start() {
   setInterval(refresh, REFRESH_MS);
 }
 
-module.exports = { createHandler, isLanAddress };
+module.exports = { createHandler, isLanAddress, refreshLogLine };
 
 if (require.main === module) start();

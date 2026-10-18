@@ -194,6 +194,12 @@
     setRows(data);
   }
 
+  // Añade o quita una clase de <body> sin pisar las demás.
+  function setBodyClass(name, on) {
+    var next = ui.setClass(document.body.className, name, on);
+    if (next !== document.body.className) document.body.className = next;
+  }
+
   // Aviso persistente (texto vacío/null lo oculta).
   function setBanner(text) {
     var el = $('banner');
@@ -205,7 +211,7 @@
   function setRows(rowsData) {
     personal = ui.renderRows($('rows'), rowsData);
     // Modo compacto: con filas personalizadas todo se reduce para caber en 1080 px.
-    document.body.className = (personal.length > 0 ? 'has-rows' : '') + (/hero-recent-on/.test(document.body.className) ? ' hero-recent-on' : '');
+    setBodyClass('has-rows', personal.length > 0);
     var rows = [state.rows[0], state.rows[1]];
     for (var i = 0; i < personal.length; i++) {
       var ids = [];
@@ -273,10 +279,7 @@
   var psnGames = [];
   var psnProfile = null;
   var heroRecentKey = null; // carátulas pintadas ahora (para no rehacer los <img> sin cambios)
-  function setHeroRecentOn(on) {
-    var c = document.body.className.replace(/ ?hero-recent-on/, '');
-    document.body.className = on ? (c ? c + ' ' : '') + 'hero-recent-on' : c;
-  }
+  function setHeroRecentOn(on) { setBodyClass('hero-recent-on', on); }
   // Carátula rota: se oculta (con su texto) en vez del icono de imagen rota.
   function hideBrokenCover() {
     if (this.parentNode) this.parentNode.style.display = 'none';
@@ -350,25 +353,27 @@
     });
   }
 
+  // Medida de arranque (solo con debugUrl): ms desde el inicio de la navegación.
+  function perf(label) {
+    if (!Panel.config || !Panel.config.debugUrl || !window.performance || !performance.now) return;
+    debug('perf ' + label + ' ' + Math.round(performance.now()) + ' ms');
+  }
+
   function loadPsn() {
     var cfg = Panel.config || {};
-    debug('loadPsn config=' + !!Panel.config + ' psn=' + !!cfg.psn + ' mod=' + !!Panel.psn + ' http=' + !!Panel.http +
-      ' now=' + new Date().toISOString());
     if (!cfg.psn || !Panel.psn) return;
     var client;
     try {
       client = Panel.psn.create(Panel.http, safeStorage(), function () { return Date.now(); }, cfg.psn);
       var cached = client.cached();
-      debug('cache=' + (cached ? cached.length : 0));
       if (cached) showPsnGames(cached);
     } catch (e) { debug('create/cache error ' + e.message); return; }
     // Los juegos vienen empaquetados en config.local.js (los obtiene el PC en cada deploy).
     client.recentGames(function (err, games, profile) {
-      debug('recentGames err=' + (err ? err.code + ' ' + err.message : 'null') + ' games=' + (games ? games.length : 'null'));
+      perf('psn games=' + (games ? games.length : 0) + (err ? ' err=' + err.code : ''));
       try {
         setBanner(err && err.code === 'AUTH_EXPIRED' ? 'Renueva el token de PSN (pídeselo a Claude)' : '');
         if (games) showPsnGames(games, profile || null);
-        debug('rows=' + personal.length + ' body=' + document.body.className);
       } catch (e) { debug('show error ' + e.message); }
     });
   }
@@ -485,6 +490,7 @@
     scheduleClock();
     initialFocus();
     applyFocus();
+    perf('grid');
     refreshHdmi();
     setInterval(refreshHdmi, HDMI_POLL_MS);
     document.addEventListener('keydown', onKey);

@@ -271,3 +271,25 @@ test('psn servicio: profile y campos por juego del servicio llegan en la 2ª lla
   assert.deepStrictEqual(calls[1].games, [g]);
   assert.deepStrictEqual(calls[1].profile, { level: 400, platinum: 20 });
 });
+
+test('psn: guardar datos sin profile no borra el profile de la caché (empaquetado)', function () {
+  var storage = fakeStorage({ 'panel.psn.cache': JSON.stringify({ at: NOW, games: [game(8)], generatedAt: NOW - 5 * DAY, profile: { level: 9, platinum: 1 } }) });
+  var out = runP(psn.create(noHttp(), storage, clock, config()));
+  assert.deepStrictEqual(out.profile, { level: 9, platinum: 1 });
+  var saved = JSON.parse(storage.data['panel.psn.cache']);
+  assert.deepStrictEqual(saved.games, [game(1), game(2)]);
+  assert.deepStrictEqual(saved.profile, { level: 9, platinum: 1 });
+});
+
+test('psn servicio: respuesta sin profile no borra el profile de la caché', function () {
+  var fresh = { games: [game(5)], generatedAt: NOW, authError: false, npssoExpiresAt: NOW + 60 * DAY };
+  var storage = fakeStorage();
+  var calls = [];
+  var p = psn.create(svcHttp({ res: body(fresh) }), storage, clock, config({ serviceUrl: URL, profile: { level: 312, platinum: 12 } }));
+  p.recentGames(function (err, games, profile) { calls.push({ games: games, profile: profile }); });
+  assert.strictEqual(calls.length, 2);
+  assert.deepStrictEqual(calls[1].profile, { level: 312, platinum: 12 });
+  var saved = JSON.parse(storage.data['panel.psn.cache']);
+  assert.deepStrictEqual(saved.games, [game(5)]);
+  assert.deepStrictEqual(saved.profile, { level: 312, platinum: 12 });
+});
