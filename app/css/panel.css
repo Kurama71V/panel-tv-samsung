@@ -122,3 +122,13 @@ html, body {
   box-shadow: 0 6px 24px rgba(0,0,0,.6); display: none; pointer-events: none;
 }
 #banner.show { display: block; }
+
+/* Conexión de YouTube (código en pantalla) */
+#login { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.88); display: none; z-index: 10; }
+#login.show { display: block; }
+#login-box { position: absolute; left: 0; right: 0; top: 200px; text-align: center; }
+#login-title { font-size: 48px; margin-bottom: 40px; }
+#login-line { font-size: 30px; opacity: .8; }
+#login-url { font-size: 64px; margin: 10px 0 50px; color: #8ecbff; }
+#login-code { font-size: 140px; letter-spacing: 12px; font-weight: bold; min-height: 160px; }
+#login-msg { font-size: 30px; opacity: .8; margin-top: 50px; }

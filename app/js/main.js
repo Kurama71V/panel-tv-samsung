@@ -235,6 +235,11 @@
   }
 
   function onKey(e) {
+    if (loginOpen) { // el overlay de YouTube captura el mando
+      if (e.keyCode === KEY_BACK || e.keyCode === KEY_OK || (e.keyCode >= 37 && e.keyCode <= 40)) e.preventDefault();
+      if (e.keyCode === KEY_BACK) closeLogin();
+      return;
+    }
     var dir = null;
     switch (e.keyCode) {
       case KEY_LEFT: dir = 'left'; break;
@@ -324,6 +329,112 @@
     });
   }
 
+  // --- YouTube: vídeos nuevos de las suscripciones
+  var youtubeClient = null;
+  var loginOpen = false;
+  var loginTimer = null;
+  var loginToken = 0; // invalida sondeos de un login ya cerrado
+
+  function openYoutube() {
+    // Sin vídeo concreto (ruling R9): abre TizenTube.
+    var tt = tileById('tizentube');
+    if (tt) launcher.launchTile(tt);
+  }
+
+  function showYoutubeVideos(videos) {
+    var items = [];
+    for (var i = 0; i < videos.length; i++) {
+      var v = videos[i];
+      items.push({
+        id: 'yt-' + v.videoId, videoId: v.videoId, title: v.title, image: v.image,
+        onSelect: openYoutube
+      });
+    }
+    setRow('youtube', items.length ? { title: 'Nuevos en tus suscripciones', items: items } : null);
+  }
+
+  function showConnectCard() {
+    setRow('youtube', {
+      title: 'YouTube',
+      items: [{ id: 'yt-connect', title: 'Conectar YouTube', image: null, onSelect: startYoutubeLogin }]
+    });
+  }
+
+  function loginView(code, url, msg) {
+    $('login-code').textContent = code || '';
+    $('login-url').textContent = url || '';
+    $('login-msg').textContent = msg || '';
+  }
+
+  function closeLogin() {
+    loginOpen = false;
+    loginToken++;
+    if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
+    $('login').className = '';
+  }
+
+  function schedulePoll(token) {
+    loginTimer = setTimeout(function () {
+      loginTimer = null;
+      youtubeClient.pollLogin(function (err, done) {
+        if (token !== loginToken) return;
+        if (err && err.code !== 'NETWORK') {
+          loginView('', '', err.code === 'DENIED' ? 'Acceso denegado. Pulsa Atrás y vuelve a intentarlo.' : 'El código ha caducado. Pulsa Atrás y vuelve a intentarlo.');
+          return;
+        }
+        if (!err && done) {
+          closeLogin();
+          toast('YouTube conectado');
+          loadYoutubeVideos();
+          return;
+        }
+        schedulePoll(token);
+      });
+    }, youtubeClient.pollInterval());
+  }
+
+  function startYoutubeLogin() {
+    if (!youtubeClient) return;
+    loginOpen = true;
+    var token = ++loginToken;
+    $('login').className = 'show';
+    loginView('', '', 'Pidiendo código a Google...');
+    youtubeClient.startLogin(function (err, info) {
+      if (token !== loginToken) return;
+      if (err) {
+        loginView('', '', 'No se pudo conectar con Google. Pulsa Atrás y reintenta.');
+        return;
+      }
+      loginView(info.userCode, info.verificationUrl, 'Escribe el código en esa dirección desde tu móvil. Atrás para cancelar.');
+      schedulePoll(token);
+    });
+  }
+
+  function loadYoutubeVideos() {
+    if (!youtubeClient) return;
+    if (youtubeClient.status() !== 'ready') { showConnectCard(); return; }
+    youtubeClient.latestVideos(function (err, videos) {
+      try {
+        if (err && err.code === 'AUTH_EXPIRED') { showConnectCard(); return; }
+        if (videos && videos.length) showYoutubeVideos(videos);
+        else if (!err) setRow('youtube', null);
+        // Con error y sin caché la fila no se toca (sin avisos por fallos de fondo).
+      } catch (e) { debug('youtube show error ' + e.message); }
+    });
+  }
+
+  function loadYoutube() {
+    var cfg = Panel.config || {};
+    if (!cfg.google || !Panel.youtube) return;
+    try {
+      youtubeClient = Panel.youtube.create(Panel.http, safeStorage(), function () { return Date.now(); }, cfg.google);
+      if (youtubeClient.status() !== 'ready') { showConnectCard(); return; }
+      var cached = youtubeClient.cached();
+      if (cached) showYoutubeVideos(cached);
+    } catch (e) { debug('youtube create error ' + e.message); return; }
+    loadYoutubeVideos();
+  }
+
   function start() {
     buildGrid();
     refreshHeader();
@@ -338,6 +449,7 @@
     });
     // Lo personalizado se carga después de pintar la cuadricula (arranque rápido).
     setTimeout(loadPsn, 0);
+    setTimeout(loadYoutube, 50);
   }
 
   Panel.main = { setRows: setRows, setRow: setRow, setBanner: setBanner, toast: toast };
