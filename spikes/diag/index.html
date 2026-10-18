@@ -1,0 +1,122 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PanelDiag</title>
+<style>
+  body { background: #111; color: #eee; font: 22px monospace; margin: 40px; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>PanelDiag (spike)</h1>
+<pre id="out"></pre>
+<script>
+var out = document.getElementById('out');
+function log(s) {
+  out.textContent += s + '\n';
+  try {
+    var x = new XMLHttpRequest();
+    x.open('POST', 'http://192.168.1.133:8765/log', true);
+    x.send(s);
+  } catch (e) {}
+}
+function dump(label, fn) {
+  try { log(label + ': ' + JSON.stringify(fn())); } catch (e) { log(label + ' ERROR: ' + e.name + ' ' + e.message); }
+}
+
+log('UA: ' + navigator.userAgent);
+dump('tizen', function () { return typeof tizen; });
+dump('webapis', function () { return typeof webapis; });
+
+try {
+  tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
+    var c = [], d = [], i;
+    for (i = 0; i < v.connected.length; i++) c.push(v.connected[i].type + v.connected[i].number);
+    for (i = 0; i < v.disconnected.length; i++) d.push(v.disconnected[i].type + v.disconnected[i].number);
+    log('VIDEOSOURCE connected: ' + c.join(', '));
+    log('VIDEOSOURCE disconnected: ' + d.join(', '));
+  }, function (e) { log('VIDEOSOURCE ERROR: ' + e.name + ' ' + e.message); });
+} catch (e) { log('VIDEOSOURCE EXC: ' + e.message); }
+
+dump('tvwindow.getSource', function () { return tizen.tvwindow.getSource(); });
+try {
+  tizen.tvwindow.getAvailableWindows(function (w) { log('tvwindow windows: ' + JSON.stringify(w)); },
+    function (e) { log('tvwindow windows ERROR: ' + e.message); });
+} catch (e) { log('tvwindow EXC: ' + e.message); }
+try { tizen.tvinputdevice.registerKeyBatch(['0', '1', '2', '3', '4', '5']); } catch (e) { log('registerKey EXC: ' + e.message); }
+log('Pulsa 1 = tvwindow HDMI4 | 2 = WS local KEY_HDMI4 | 3 = WS local wss 8002 | 4 = abrir menu Source');
+
+function findSource(type, number, cb) {
+  tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
+    var all = v.connected.concat(v.disconnected), i;
+    for (i = 0; i < all.length; i++) if (all[i].type === type && all[i].number === number) return cb(all[i]);
+    log('source not found ' + type + number);
+  }, function (e) { log('VIDEOSOURCE ERROR ' + e.message); });
+}
+
+function testTvWindow() {
+  document.documentElement.style.background = 'transparent';
+  document.body.style.background = 'transparent';
+  document.body.style.visibility = 'hidden';
+  findSource('HDMI', 4, function (src) { doSetSource(src); });
+}
+
+function doSetSource(src) {
+  try {
+    tizen.tvwindow.setSource(src, function (s) {
+      log('setSource OK: ' + JSON.stringify(s));
+      tizen.tvwindow.show(function (r) { log('show OK ' + JSON.stringify(r)); },
+        function (e) { log('show ERROR ' + e.name + ' ' + e.message); },
+        ['0px', '0px', '1920px', '1080px'], 'MAIN', 'BEHIND');
+    }, function (e) { log('setSource ERROR ' + e.name + ' ' + e.message); });
+  } catch (e) { log('tvwindow EXC ' + e.name + ' ' + e.message); }
+}
+
+function testLocalWs(base) {
+  var url = base + '/api/v2/channels/samsung.remote.control?name=' + btoa('PanelTV');
+  log('WS -> ' + url);
+  try {
+    var ws = new WebSocket(url);
+    ws.onopen = function () { log('WS open'); };
+    ws.onmessage = function (m) {
+      log('WS msg ' + String(m.data).slice(0, 200));
+      if (String(m.data).indexOf('ms.channel.connect') >= 0) {
+        ws.send(JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: 'KEY_HDMI4', Option: 'false', TypeOfRemote: 'SendRemoteKey' } }));
+        log('WS sent KEY_HDMI4');
+      }
+    };
+    ws.onerror = function () { log('WS error'); };
+    ws.onclose = function (e) { log('WS close ' + e.code + ' ' + e.reason); };
+  } catch (e) { log('WS EXC ' + e.message); }
+}
+
+function testSourceApp() {
+  try {
+    tizen.application.launch('com.samsung.tv.coba.source', function () { log('Source app launched'); },
+      function (e) { log('Source app ERROR ' + e.name + ' ' + e.message); });
+  } catch (e) { log('Source EXC ' + e.message); }
+}
+
+document.addEventListener('keydown', function (ev) {
+  log('key ' + ev.keyCode);
+  if (ev.keyCode === 10009 || ev.keyCode === 48) { // Back or 0: show the log again
+    document.body.style.visibility = 'visible';
+    document.body.style.background = '#111';
+  }
+  if (ev.keyCode === 49) testTvWindow();
+  if (ev.keyCode === 50) testLocalWs('ws://127.0.0.1:8001');
+  if (ev.keyCode === 51) testLocalWs('wss://127.0.0.1:8002');
+  if (ev.keyCode === 52) testSourceApp();
+  if (ev.keyCode === 53) { // 5: switch to HDMI4 and exit the app
+    findSource('HDMI', 4, function (src) {
+      tizen.tvwindow.setSource(src, function () {
+        log('setSource OK, exiting app');
+        setTimeout(function () { tizen.application.getCurrentApplication().exit(); }, 300);
+      }, function (e) { log('setSource ERROR ' + e.message); });
+    });
+  }
+});
+</script>
+</body>
+</html>
