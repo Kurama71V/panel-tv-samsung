@@ -91,13 +91,42 @@
     var limit = max > 0 ? max : 5;
     for (var i = 0; i < games.length && out.length < limit; i++) {
       var g = games[i];
-      if (g && typeof g.image === 'string' && g.image) out.push({ title: g.title, image: g.image });
+      if (g && typeof g.image === 'string' && g.image) out.push({ title: g.title, image: g.image, stats: formatPlayStats(g) });
     }
     return out;
   }
 
+  function isCount(n) {
+    return typeof n === 'number' && isFinite(n) && n >= 0;
+  }
+
+  // "48 h · 63 %": horas jugadas (hacia abajo; < 1 h -> "<1 h") y % de trofeos del juego.
+  function formatPlayStats(game) {
+    var parts = [];
+    if (!game) return '';
+    if (isCount(game.playMinutes)) {
+      parts.push(game.playMinutes < 60 ? '<1 h' : Math.floor(game.playMinutes / 60) + ' h');
+    }
+    if (isCount(game.trophyPercent)) parts.push(Math.round(game.trophyPercent) + ' %');
+    return parts.join(' · ');
+  }
+
+  // "Nivel 312 · 🏆 12 platinos" (nivel de trofeos y platinos de la cuenta PSN).
+  function formatProfile(profile) {
+    var parts = [];
+    if (!profile) return '';
+    if (isCount(profile.level)) parts.push('Nivel ' + Math.floor(profile.level));
+    if (isCount(profile.platinum)) {
+      var n = Math.floor(profile.platinum);
+      parts.push('🏆 ' + n + (n === 1 ? ' platino' : ' platinos'));
+    }
+    return parts.join(' · ');
+  }
+
   var api = {
     recentStrip: recentStrip,
+    formatPlayStats: formatPlayStats,
+    formatProfile: formatProfile,
     greeting: greeting,
     formatClock: formatClock,
     visibleRows: visibleRows,

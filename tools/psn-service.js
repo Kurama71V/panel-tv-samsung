@@ -1,8 +1,9 @@
 // Servicio del PC que mantiene fresca la lista de juegos de PSN para la TV.
 // Uso: node tools/psn-service.js   (lo arranca la tarea programada "PanelTV PSN")
 //  - Escucha en 0.0.0.0:8766 y solo atiende a direcciones de red local.
-//  - GET /psn/games -> { games, generatedAt, authError, npssoExpiresAt } (de secrets/psn-cache.json).
-//    Nunca se sirve nada más de la caché (ni tokens).
+//  - GET /psn/games -> { games, generatedAt, authError, npssoExpiresAt, profile? } (de
+//    secrets/psn-cache.json). Lista blanca de campos (también por juego y en profile):
+//    nunca se sirve nada más de la caché (ni tokens).
 //  - Llama a Sony (refreshPsnCache) al arrancar y cada 6 h, sin solapar y sin reintentos.
 'use strict';
 
@@ -32,6 +33,19 @@ function readCache() {
   try { return JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch (e) { return null; }
 }
 
+const GAME_FIELDS = ['id', 'title', 'image', 'background', 'playMinutes', 'trophyPercent'];
+const PROFILE_FIELDS = ['level', 'platinum'];
+
+function pick(src, fields) {
+  const out = {};
+  if (!src || typeof src !== 'object') return out;
+  for (const k of fields) {
+    const v = src[k];
+    if (typeof v === 'string' || (typeof v === 'number' && isFinite(v)) || v === null) out[k] = v;
+  }
+  return out;
+}
+
 function send(res, status, obj) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -51,12 +65,15 @@ function createHandler(deps) {
     const c = readCacheFn();
     if (!c || !Array.isArray(c.games)) return send(res, 503, { error: 'NO_CACHE' });
     // Solo estos campos: el resto de la caché nunca sale del PC.
-    send(res, 200, {
-      games: c.games,
+    const body = {
+      games: c.games.map(function (g) { return pick(g, GAME_FIELDS); }),
       generatedAt: Number(c.generatedAt) || 0,
       authError: !!c.authError,
       npssoExpiresAt: Number(c.npssoExpiresAt) || 0
-    });
+    };
+    const profile = pick(c.profile, PROFILE_FIELDS);
+    if (Object.keys(profile).length) body.profile = profile;
+    send(res, 200, body);
   };
 }
 

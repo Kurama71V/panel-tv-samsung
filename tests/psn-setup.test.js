@@ -1,0 +1,43 @@
+var test = require('node:test');
+var assert = require('node:assert');
+
+var setup = require('../tools/psn-setup.js');
+
+test('parsePlayDuration: ISO-8601 -> minutos', function () {
+  assert.strictEqual(setup.parsePlayDuration('PT228H56M33S'), 13736);
+  assert.strictEqual(setup.parsePlayDuration('PT45M'), 45);
+  assert.strictEqual(setup.parsePlayDuration('PT2H'), 120);
+  assert.strictEqual(setup.parsePlayDuration('PT30S'), 0);
+  assert.strictEqual(setup.parsePlayDuration('P1DT2H'), 1560);
+});
+
+test('parsePlayDuration: basura -> null', function () {
+  ['', 'basura', 'PT', 'P', null, undefined, 5, {}, 'PTxH', '228H'].forEach(function (v) {
+    assert.strictEqual(setup.parsePlayDuration(v), null, String(v));
+  });
+});
+
+test('addPlayMinutes: empareja por titleId y omite duraciones inválidas', function () {
+  var games = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+  var titles = [{ titleId: 'A', playDuration: 'PT2H' }, { titleId: 'B', playDuration: 'raro' }];
+  assert.deepStrictEqual(setup.addPlayMinutes(games, titles), [{ id: 'A', playMinutes: 120 }, { id: 'B' }, { id: 'C' }]);
+  assert.deepStrictEqual(setup.addPlayMinutes(games, null), games);
+});
+
+test('addTrophyPercent: usa progress del trophyTitle de cada npTitleId', function () {
+  var games = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+  var resp = { titles: [
+    { npTitleId: 'A', trophyTitles: [{ npCommunicationId: 'NPWR1', progress: 63 }] },
+    { npTitleId: 'B', trophyTitles: [] },
+    { npTitleId: 'C', trophyTitles: [{ progress: 'x' }] }
+  ] };
+  assert.deepStrictEqual(setup.addTrophyPercent(games, resp), [{ id: 'A', trophyPercent: 63 }, { id: 'B' }, { id: 'C' }]);
+  assert.deepStrictEqual(setup.addTrophyPercent(games, null), games);
+});
+
+test('profileFrom: trophyLevel (string) y platinos', function () {
+  assert.deepStrictEqual(setup.profileFrom({ accountId: '1', trophyLevel: '312', earnedTrophies: { platinum: 12, gold: 3 } }), { level: 312, platinum: 12 });
+  assert.deepStrictEqual(setup.profileFrom({ trophyLevel: 'x', earnedTrophies: { platinum: 2 } }), { platinum: 2 });
+  assert.strictEqual(setup.profileFrom({}), null);
+  assert.strictEqual(setup.profileFrom(null), null);
+});

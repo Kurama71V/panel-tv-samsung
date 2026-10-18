@@ -117,7 +117,7 @@ test('recentStrip: descarta entradas sin image o con image no string', function 
     { title: 'A', image: '' }, { title: 'B' }, { title: 'C', image: 5 },
     null, { title: 'D', image: 'http://x/d.png' }
   ]);
-  assert.deepStrictEqual(out, [{ title: 'D', image: 'http://x/d.png' }]);
+  assert.deepStrictEqual(out, [{ title: 'D', image: 'http://x/d.png', stats: '' }]);
 });
 
 test('recentStrip: entrada no-array devuelve []', function () {
@@ -130,4 +130,39 @@ test('recentStrip: max personalizado', function () {
   var games = [];
   for (var i = 0; i < 8; i++) games.push({ title: 'G' + i, image: 'u' + i });
   assert.strictEqual(ui.recentStrip(games, 3).length, 3);
+});
+
+// --- Task 6d: horas jugadas, trofeos y perfil
+
+test('formatPlayStats: horas (hacia abajo) y % de trofeos', function () {
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: 2936, trophyPercent: 63 }), '48 h · 63 %');
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: 30 }), '<1 h');
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: 0, trophyPercent: 0 }), '<1 h · 0 %');
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: 60 }), '1 h');
+  assert.strictEqual(ui.formatPlayStats({ trophyPercent: 100 }), '100 %');
+  assert.strictEqual(ui.formatPlayStats({}), '');
+});
+
+test('formatPlayStats: valores no numéricos o negativos se ignoran', function () {
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: '120', trophyPercent: 'x' }), '');
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: -5, trophyPercent: 50 }), '50 %');
+  assert.strictEqual(ui.formatPlayStats({ playMinutes: NaN, trophyPercent: -1 }), '');
+  assert.strictEqual(ui.formatPlayStats(null), '');
+  assert.strictEqual(ui.formatPlayStats(undefined), '');
+});
+
+test('formatProfile: nivel y platinos', function () {
+  assert.strictEqual(ui.formatProfile({ level: 312, platinum: 12 }), 'Nivel 312 · 🏆 12 platinos');
+  assert.strictEqual(ui.formatProfile({ level: 5, platinum: 1 }), 'Nivel 5 · 🏆 1 platino');
+  assert.strictEqual(ui.formatProfile({ platinum: 3 }), '🏆 3 platinos');
+  assert.strictEqual(ui.formatProfile({ level: 7 }), 'Nivel 7');
+  assert.strictEqual(ui.formatProfile(null), '');
+  assert.strictEqual(ui.formatProfile({}), '');
+  assert.strictEqual(ui.formatProfile({ level: 'x', platinum: -2 }), '');
+});
+
+test('recentStrip: incluye el texto de horas/trofeos de cada juego', function () {
+  var out = ui.recentStrip([{ title: 'A', image: 'u', playMinutes: 2936, trophyPercent: 63 }, { title: 'B', image: 'v' }]);
+  assert.strictEqual(out[0].stats, '48 h · 63 %');
+  assert.strictEqual(out[1].stats, '');
 });

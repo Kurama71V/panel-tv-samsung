@@ -218,3 +218,56 @@ test('psn servicio: authError nuevo del servicio -> AUTH_EXPIRED en la 2ª llama
   assert.strictEqual(r.calls.length, 2);
   assert.strictEqual(r.calls[1].err.code, 'AUTH_EXPIRED');
 });
+
+// --- Task 6d: horas jugadas, % de trofeos y perfil
+
+test('psn: playMinutes y trophyPercent válidos pasan; inválidos se descartan', function () {
+  var g1 = game(1); g1.playMinutes = 13736; g1.trophyPercent = 63;
+  var g2 = game(2); g2.playMinutes = -3; g2.trophyPercent = 140;
+  var g3 = game(3); g3.playMinutes = '50'; g3.trophyPercent = 12.5;
+  var g4 = game(4); g4.playMinutes = 0; g4.trophyPercent = 0; g4.extra = 'no';
+  var out = run(psn.create(noHttp(), fakeStorage(), clock, config({ games: [g1, g2, g3, g4] })));
+  assert.strictEqual(out.err, null);
+  assert.deepStrictEqual(out.games[0], g1);
+  assert.deepStrictEqual(out.games[1], game(2));
+  assert.deepStrictEqual(out.games[2], game(3));
+  var e4 = game(4); e4.playMinutes = 0; e4.trophyPercent = 0;
+  assert.deepStrictEqual(out.games[3], e4);
+});
+
+function runP(p) {
+  var out = null;
+  p.recentGames(function (err, games, profile) { out = { err: err, games: games, profile: profile }; });
+  return out;
+}
+
+test('psn: profile válido se entrega como 3er argumento y se guarda en caché', function () {
+  var storage = fakeStorage();
+  var out = runP(psn.create(noHttp(), storage, clock, config({ profile: { level: 312, platinum: 12, token: 'X' } })));
+  assert.deepStrictEqual(out.profile, { level: 312, platinum: 12 });
+  assert.deepStrictEqual(JSON.parse(storage.data['panel.psn.cache']).profile, { level: 312, platinum: 12 });
+});
+
+test('psn: profile inválido o ausente -> null; campos sueltos inválidos se descartan', function () {
+  assert.strictEqual(runP(psn.create(noHttp(), fakeStorage(), clock, config())).profile, null);
+  assert.strictEqual(runP(psn.create(noHttp(), fakeStorage(), clock, config({ profile: 'x' }))).profile, null);
+  assert.strictEqual(runP(psn.create(noHttp(), fakeStorage(), clock, config({ profile: { level: -1, platinum: 'a' } }))).profile, null);
+  assert.deepStrictEqual(runP(psn.create(noHttp(), fakeStorage(), clock, config({ profile: { level: 3.5, platinum: 2 } }))).profile, { platinum: 2 });
+});
+
+test('psn: la caché más reciente aporta su profile', function () {
+  var storage = fakeStorage({ 'panel.psn.cache': JSON.stringify({ at: NOW, games: [game(8)], generatedAt: NOW - 1000, profile: { level: 9, platinum: 1 } }) });
+  var out = runP(psn.create(noHttp(), storage, clock, config()));
+  assert.deepStrictEqual(out.profile, { level: 9, platinum: 1 });
+});
+
+test('psn servicio: profile y campos por juego del servicio llegan en la 2ª llamada', function () {
+  var g = game(5); g.playMinutes = 120; g.trophyPercent = 7;
+  var fresh = { games: [g], generatedAt: NOW, authError: false, npssoExpiresAt: NOW + 60 * DAY, profile: { level: 400, platinum: 20 } };
+  var calls = [];
+  var p = psn.create(svcHttp({ res: body(fresh) }), fakeStorage(), clock, config({ serviceUrl: URL }));
+  p.recentGames(function (err, games, profile) { calls.push({ games: games, profile: profile }); });
+  assert.strictEqual(calls.length, 2);
+  assert.deepStrictEqual(calls[1].games, [g]);
+  assert.deepStrictEqual(calls[1].profile, { level: 400, platinum: 20 });
+});

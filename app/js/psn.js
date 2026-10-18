@@ -5,14 +5,16 @@
   // ca.account.sony.com responde 429 (Origin file://) o 403 (otros) — comprobado en la TV
   // y desde el PC. Por eso tools/psn-setup.js (en cada deploy) obtiene los juegos en el PC
   // con psn-api y build-config.js los empaqueta en config.local.js (Panel.config.psn):
-  //   { games: [{ id, title, image, background }], generatedAt, authError, npssoExpiresAt }
+  //   { games: [{ id, title, image, background, playMinutes?, trophyPercent? }], generatedAt,
+  //     authError, npssoExpiresAt, profile?: { level, platinum } }
   // Además tools/psn-service.js (servicio en el PC) los refresca cada 6 h y la TV los pide por la
   // red local (config.serviceUrl) al abrir el panel; si el PC está apagado, se ignora en silencio.
   //
   // create(http, storage, now, config) -> { recentGames(cb), cached() }
   //   http = Panel.http (solo para serviceUrl); storage = getItem/setItem; now = () -> ms.
   // recentGames(cb): puede llamar a cb dos veces (la 2ª con datos más nuevos del servicio).
-  //   cb(null, games) o cb(err, juegosONull); err.code en
+  //   cb(null, games, profile) o cb(err, juegosONull, profile); profile = { level?, platinum? } o null.
+  //   err.code en
   //   AUTH_EXPIRED (NPSSO rechazado o caduca en < 7 días; trae juegos si los hay) |
   //   NO_CONFIG | NO_DATA | BAD_RESPONSE. Nunca lanza.
   // mapGames(titles): respuesta de gamelist/v2 (getUserPlayedGames) -> games. Lo usa el PC.
@@ -81,20 +83,38 @@
     for (var i = 0; i < games.length && out.length < MAX_GAMES; i++) {
       var g = games[i];
       if (!g || typeof g.id !== 'string' || typeof g.title !== 'string') return null;
-      out.push({
+      var v = {
         id: g.id,
         title: g.title,
         image: typeof g.image === 'string' ? g.image : null,
         background: typeof g.background === 'string' ? g.background : null
-      });
+      };
+      // Opcionales (Task 6d): solo si son enteros válidos; si no, se omiten.
+      if (isInt(g.playMinutes, 0)) v.playMinutes = g.playMinutes;
+      if (isInt(g.trophyPercent, 0, 100)) v.trophyPercent = g.trophyPercent;
+      out.push(v);
     }
+    return out;
+  }
+
+  function isInt(n, min, max) {
+    return typeof n === 'number' && isFinite(n) && Math.floor(n) === n && n >= min &&
+      (max === undefined || n <= max);
+  }
+
+  // Perfil de trofeos { level, platinum } (enteros >= 0) o null.
+  function validProfile(p) {
+    if (!p || typeof p !== 'object') return null;
+    var out = null;
+    if (isInt(p.level, 0)) out = { level: p.level };
+    if (isInt(p.platinum, 0)) { out = out || {}; out.platinum = p.platinum; }
     return out;
   }
 
   var SERVICE_TIMEOUT_MS = 3000;
 
   function create(http, storage, now, config) {
-    // Caché de localStorage: { at, games, generatedAt, authError, npssoExpiresAt }.
+    // Caché de localStorage: { at, games, generatedAt, authError, npssoExpiresAt, profile }.
     function readCache() {
       try {
         var c = JSON.parse(storage.getItem(CACHE_KEY) || 'null');
@@ -104,7 +124,8 @@
           games: games,
           generatedAt: Number(c.generatedAt) || 0,
           authError: !!c.authError,
-          npssoExpiresAt: Number(c.npssoExpiresAt) || 0
+          npssoExpiresAt: Number(c.npssoExpiresAt) || 0,
+          profile: validProfile(c.profile)
         };
       } catch (e) {
         return null;
@@ -120,7 +141,7 @@
       try {
         storage.setItem(CACHE_KEY, JSON.stringify({
           at: now(), games: games, generatedAt: meta.generatedAt,
-          authError: !!meta.authError, npssoExpiresAt: meta.npssoExpiresAt
+          authError: !!meta.authError, npssoExpiresAt: meta.npssoExpiresAt, profile: meta.profile
         }));
       } catch (e) { /* lleno */ }
     }
@@ -129,26 +150,35 @@
       return {
         generatedAt: Number(src && src.generatedAt) || 0,
         authError: !!(src && src.authError),
-        npssoExpiresAt: Number(src && src.npssoExpiresAt) || 0
+        npssoExpiresAt: Number(src && src.npssoExpiresAt) || 0,
+        profile: validProfile(src && src.profile)
       };
     }
 
-    // Resultado { err, games } para unos datos válidos (games) con sus metadatos.
+    // Resultado { err, games, profile } para unos datos válidos (games) con sus metadatos.
     function evaluate(m, games) {
       var shown = games.length ? games : cached();
+      var profile = m.profile;
+      if (!profile) { var c = readCache(); profile = c ? c.profile : null; }
       if (m.authError || (m.npssoExpiresAt && m.npssoExpiresAt < now() + WARN_MS)) {
-        return { err: error('AUTH_EXPIRED', 'Renovar el NPSSO de PSN'), games: shown };
+        return { err: error('AUTH_EXPIRED', 'Renovar el NPSSO de PSN'), games: shown, profile: profile };
       }
-      if (!games.length) return { err: error('NO_DATA', 'Sin juegos nuevos de PSN'), games: shown };
-      return { err: null, games: games };
+      if (!games.length) return { err: error('NO_DATA', 'Sin juegos nuevos de PSN'), games: shown, profile: profile };
+      return { err: null, games: games, profile: profile };
+    }
+
+    // Sin datos utilizables: lo último guardado (juegos y perfil), si lo hay.
+    function fallback(code, message) {
+      var c = readCache();
+      return { err: error(code, message), games: c ? c.games : null, profile: c ? c.profile : null };
     }
 
     var current = null; // metadatos de lo que se muestra
 
     function compute() {
-      if (!config) return { err: error('NO_CONFIG', 'PSN sin configurar'), games: cached() };
+      if (!config) return fallback('NO_CONFIG', 'PSN sin configurar');
       var games = validGames(config.games);
-      if (!games) return { err: error('BAD_RESPONSE', 'Datos de PSN no válidos'), games: cached() };
+      if (!games) return fallback('BAD_RESPONSE', 'Datos de PSN no válidos');
       var m = meta(config);
       var c = readCache();
       // Gana lo más reciente por generatedAt: la caché puede venir del servicio del PC.
@@ -182,7 +212,7 @@
             current = m;
             save(games, m);
             var r = evaluate(m, games);
-            cb(r.err, r.games);
+            cb(r.err, r.games, r.profile);
           } catch (e) { /* respuesta inválida o fallo del callback: se ignora */ }
         });
       } catch (e) { /* sin red */ }
@@ -193,9 +223,9 @@
       try {
         result = compute();
       } catch (e) {
-        result = { err: error('BAD_RESPONSE', 'Error inesperado'), games: cached() };
+        result = { err: error('BAD_RESPONSE', 'Error inesperado'), games: cached(), profile: null };
       }
-      cb(result.err, result.games);
+      cb(result.err, result.games, result.profile || null);
       fetchService(cb);
     }
 

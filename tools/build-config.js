@@ -30,6 +30,10 @@ const psn = psnCache && Array.isArray(psnCache.games)
       generatedAt: Number(psnCache.generatedAt) || 0,
       authError: !!psnCache.authError,
       npssoExpiresAt: Number(psnCache.npssoExpiresAt) || 0,
+      // Nivel y platinos de trofeos (Task 6d); la TV valida los campos.
+      profile: psnCache.profile && typeof psnCache.profile === 'object'
+        ? { level: psnCache.profile.level, platinum: psnCache.profile.platinum }
+        : null,
       // Servicio del PC (tools/psn-service.js) que la TV consulta por la LAN al abrir el panel.
       serviceUrl: 'http://' + (process.env.PANEL_PC_IP || '192.168.1.133') + ':8766/psn/games'
     }

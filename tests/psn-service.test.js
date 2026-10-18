@@ -58,3 +58,24 @@ test('POST u otra ruta -> 404', function () {
   assert.strictEqual(call(CACHE, { method: 'POST', url: '/psn/games', socket: { remoteAddress: '127.0.0.1' } }).status, 404);
   assert.strictEqual(call(CACHE, get('/otra')).status, 404);
 });
+
+test('la respuesta incluye profile y playMinutes/trophyPercent, y nada más (sin tokens)', function () {
+  var cache = {
+    games: [{ id: 'T1', title: 'A', image: 'i', background: 'b', playMinutes: 120, trophyPercent: 63, refreshToken: 'SECRETO1' }],
+    generatedAt: 5, authError: false, npssoExpiresAt: 9,
+    profile: { level: 312, platinum: 12, accessToken: 'SECRETO2', accountId: '123' },
+    refreshToken: 'SECRETO3', npsso: 'SECRETO4'
+  };
+  var res = call(cache, get('/psn/games'));
+  var data = JSON.parse(res.body);
+  assert.deepStrictEqual(Object.keys(data).sort(), ['authError', 'games', 'generatedAt', 'npssoExpiresAt', 'profile']);
+  assert.deepStrictEqual(data.games[0], { id: 'T1', title: 'A', image: 'i', background: 'b', playMinutes: 120, trophyPercent: 63 });
+  assert.deepStrictEqual(data.profile, { level: 312, platinum: 12 });
+  assert.ok(!/SECRETO|Token|"npsso"|accountId/.test(res.body), res.body);
+});
+
+test('sin profile en la caché -> la respuesta no lo incluye', function () {
+  var data = JSON.parse(call(CACHE, get('/psn/games')).body);
+  assert.ok(!('profile' in data));
+  assert.deepStrictEqual(data.games, [{ id: 'T1', title: 'A' }]);
+});

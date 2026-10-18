@@ -38,10 +38,16 @@ html, body {
 /* Juegos recientes dentro del hero de la PS5 (solo informativo, sin foco) */
 #hero-recent { display: none; margin-top: 22px; }
 #hero-recent.show { display: block; }
-#hero-recent .rc-title { font-size: 26px; opacity: .85; margin-bottom: 10px; }
+#hero-recent .rc-title { font-size: 26px; opacity: .85; margin-bottom: 8px; }
+#hero-recent .rc-profile { font-size: 26px; font-weight: 600; margin-bottom: 6px; }
+#hero-recent .rc-item { display: inline-block; vertical-align: top; margin-right: 16px; text-align: center; }
 #hero-recent img {
-  height: 150px; width: auto; border-radius: 10px; margin-right: 16px;
-  box-shadow: 0 4px 14px rgba(0,0,0,.6); vertical-align: top;
+  display: block; height: 120px; width: auto; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.6);
+}
+#hero-recent .rc-stats {
+  font-size: 22px; line-height: 26px; height: 26px; margin-top: 6px; opacity: .9;
+  white-space: nowrap; text-shadow: 0 2px 6px rgba(0,0,0,.8);
 }
 
 /* Con las carátulas visibles el hero se compacta para no pisar la cuadrícula */

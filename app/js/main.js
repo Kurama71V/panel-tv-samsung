@@ -271,33 +271,60 @@
 
   // --- PSN: juegos recientes (carátulas en el hero de la PS5 + fondo de la tile)
   var psnGames = [];
+  var psnProfile = null;
+  var heroRecentKey = null; // carátulas pintadas ahora (para no rehacer los <img> sin cambios)
   function setHeroRecentOn(on) {
     var c = document.body.className.replace(/ ?hero-recent-on/, '');
     document.body.className = on ? (c ? c + ' ' : '') + 'hero-recent-on' : c;
   }
+  // Carátula rota: se oculta (con su texto) en vez del icono de imagen rota.
+  function hideBrokenCover() {
+    if (this.parentNode) this.parentNode.style.display = 'none';
+  }
   // Rellena #hero-recent solo si `tile` es la PS5 y hay carátulas; si no, lo oculta.
+  // Estructura: .rc-profile (nivel/platinos), .rc-title y .rc-item (img + .rc-stats) por juego.
+  // Si las carátulas no cambian, no se rehacen los <img> (evita parpadeo).
   function renderHeroRecent(tile) {
     var box = $('hero-recent');
-    while (box.firstChild) box.removeChild(box.firstChild);
     var strip = tile && tile.id === 'ps5' ? ui.recentStrip(psnGames, 5) : [];
     if (!strip.length) { box.className = ''; setHeroRecentOn(false); return; }
-    var title = document.createElement('div');
-    title.className = 'rc-title';
-    title.textContent = 'Últimamente has jugado a:';
-    box.appendChild(title);
-    for (var i = 0; i < strip.length; i++) {
-      var img = document.createElement('img');
-      img.src = strip[i].image;
-      img.setAttribute('alt', strip[i].title || '');
-      box.appendChild(img);
+    var key = JSON.stringify(strip);
+    if (key !== heroRecentKey || !box.firstChild) {
+      heroRecentKey = key;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      var profile = document.createElement('div');
+      profile.className = 'rc-profile';
+      box.appendChild(profile);
+      var title = document.createElement('div');
+      title.className = 'rc-title';
+      title.textContent = 'Últimamente has jugado a:';
+      box.appendChild(title);
+      for (var i = 0; i < strip.length; i++) {
+        var item = document.createElement('div');
+        item.className = 'rc-item';
+        var img = document.createElement('img');
+        img.onerror = hideBrokenCover;
+        img.src = strip[i].image;
+        img.setAttribute('alt', strip[i].title || '');
+        item.appendChild(img);
+        var stats = document.createElement('div');
+        stats.className = 'rc-stats';
+        stats.textContent = strip[i].stats || '';
+        item.appendChild(stats);
+        box.appendChild(item);
+      }
     }
+    var line = ui.formatProfile(psnProfile);
+    box.firstChild.textContent = line;
+    box.firstChild.style.display = line ? '' : 'none';
     box.className = 'show';
     setHeroRecentOn(true);
   }
 
-  function showPsnGames(games) {
+  function showPsnGames(games, profile) {
     var ps5 = tileById('ps5');
     psnGames = games || [];
+    if (profile !== undefined) psnProfile = profile;
     ps5Background = psnGames.length && psnGames[0].background ? psnGames[0].background : null;
     // Si la tile PS5 ya estaba enfocada, aplicar ya carátulas y fondo sin mover el foco.
     if (state.row < 2 && tileAt(state.row, state.col) === ps5) {
@@ -336,11 +363,11 @@
       if (cached) showPsnGames(cached);
     } catch (e) { debug('create/cache error ' + e.message); return; }
     // Los juegos vienen empaquetados en config.local.js (los obtiene el PC en cada deploy).
-    client.recentGames(function (err, games) {
+    client.recentGames(function (err, games, profile) {
       debug('recentGames err=' + (err ? err.code + ' ' + err.message : 'null') + ' games=' + (games ? games.length : 'null'));
       try {
         setBanner(err && err.code === 'AUTH_EXPIRED' ? 'Renueva el token de PSN (pídeselo a Claude)' : '');
-        if (games) showPsnGames(games);
+        if (games) showPsnGames(games, profile || null);
         debug('rows=' + personal.length + ' body=' + document.body.className);
       } catch (e) { debug('show error ' + e.message); }
     });
