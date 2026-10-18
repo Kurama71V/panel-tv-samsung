@@ -1,5 +1,7 @@
 // Genera app/js/config.local.js (ignorado por git) desde secrets/. Uso: node tools/build-config.js
-// Tolera que falten secrets/psn-tokens.json (psn: null) o secrets/google.json (google: null).
+// Tolera que falten secrets/psn-cache.json (psn: null) o secrets/google.json (google: null).
+// PSN: solo se empaquetan los juegos que obtuvo tools/psn-setup.js (la TV no puede pedir
+// tokens a Sony); ningún token de PSN llega a la TV.
 // No imprime ningún secreto.
 'use strict';
 
@@ -21,9 +23,14 @@ function readJson(name) {
   }
 }
 
-const psnTokens = readJson('psn-tokens.json');
-const psn = psnTokens && psnTokens.refreshToken
-  ? { refreshToken: psnTokens.refreshToken, refreshTokenExpiresAt: Number(psnTokens.refreshTokenExpiresAt) || 0 }
+const psnCache = readJson('psn-cache.json');
+const psn = psnCache && Array.isArray(psnCache.games)
+  ? {
+      games: psnCache.games,
+      generatedAt: Number(psnCache.generatedAt) || 0,
+      authError: !!psnCache.authError,
+      npssoExpiresAt: Number(psnCache.npssoExpiresAt) || 0
+    }
   : null;
 
 const googleRaw = readJson('google.json');
@@ -32,6 +39,8 @@ const google = googleRaw && googleRaw.clientId
   : null;
 
 const config = { psn: psn, google: google };
+// Solo para diagnóstico: PANEL_DEBUG_URL=http://<pc>:8765/log envía estados al logserver.
+if (process.env.PANEL_DEBUG_URL) config.debugUrl = process.env.PANEL_DEBUG_URL;
 const content = '// GENERADO por tools/build-config.js desde secrets/. No editar ni subir a git.\n' +
   'var Panel = Panel || {};\n' +
   'Panel.config = ' + JSON.stringify(config, null, 2) + ';\n';
@@ -39,7 +48,8 @@ fs.writeFileSync(outFile, content);
 
 let psnInfo = 'no';
 if (psn) {
-  const days = Math.floor((psn.refreshTokenExpiresAt - Date.now()) / 86400000);
-  psnInfo = 'sí (caduca ' + new Date(psn.refreshTokenExpiresAt).toISOString().slice(0, 10) + ', en ' + days + ' días)';
+  psnInfo = psn.games.length + ' juegos de ' + (psn.generatedAt ? new Date(psn.generatedAt).toISOString().slice(0, 16) : '?') +
+    (psn.authError ? ', NPSSO RECHAZADO' : '') +
+    (psn.npssoExpiresAt ? ', NPSSO caduca ~' + new Date(psn.npssoExpiresAt).toISOString().slice(0, 10) : '');
 }
-console.log('config.local.js generado: psn=' + psnInfo + ', google=' + (google ? 'sí' : 'no'));
+console.log('config.local.js generado: psn=' + psnInfo + ', google=' + (google ? 'sí' : 'no') + (config.debugUrl ? ', debug=sí' : ''));

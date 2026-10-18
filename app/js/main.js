@@ -148,7 +148,9 @@
       el = p.elements[state.col];
       $('hero-name').textContent = item.title || '';
       $('hero-info').textContent = p.title;
-      if (item.background) setBackground(item.background, tileById('ps5').background);
+      var ps5Tile = tileById('ps5');
+      if (item.background) setBackground(item.background, ps5Tile.background);
+      else if (p.id === 'psn') setBackground(ps5Tile.background);
       var off = ui.rowOffset(state.col, CARD_W, CARD_GAP, ROW_VIEW_W, p.items.length);
       p.list.style.transform = 'translateX(' + (-off) + 'px)';
     }
@@ -276,23 +278,49 @@
     }
     ps5Background = games.length && games[0].background ? games[0].background : null;
     setRow('psn', items.length ? { title: 'Tus juegos recientes', items: items } : null);
+    // Si la tile PS5 ya estaba enfocada, aplicar ya la carátula recién llegada.
+    if (state.row < 2 && tileAt(state.row, state.col) === ps5) {
+      setBackground(tileBackground(ps5), ps5.background);
+    }
+  }
+
+  // Diagnóstico opcional: solo si config.local.js trae debugUrl (PANEL_DEBUG_URL al generar).
+  // Envía estados y códigos de error, nunca tokens.
+  function debug(msg) {
+    var url = Panel.config && Panel.config.debugUrl;
+    if (!url) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', url, true);
+      x.send('[panel] ' + msg);
+    } catch (e) { /* sin diagnóstico */ }
+  }
+  if (Panel.config && Panel.config.debugUrl) {
+    window.addEventListener('error', function (e) {
+      debug('onerror ' + (e.message || '') + ' @' + (e.filename || '') + ':' + (e.lineno || ''));
+    });
   }
 
   function loadPsn() {
     var cfg = Panel.config || {};
-    if (!cfg.psn || !Panel.psn || !Panel.http) return;
+    debug('loadPsn config=' + !!Panel.config + ' psn=' + !!cfg.psn + ' mod=' + !!Panel.psn + ' http=' + !!Panel.http +
+      ' now=' + new Date().toISOString());
+    if (!cfg.psn || !Panel.psn) return;
     var client;
     try {
       client = Panel.psn.create(Panel.http, safeStorage(), function () { return Date.now(); }, cfg.psn);
       var cached = client.cached();
+      debug('cache=' + (cached ? cached.length : 0));
       if (cached) showPsnGames(cached);
-    } catch (e) { return; }
-    // Una sola consulta por arranque del panel (Sony limita peticiones: HTTP 429).
+    } catch (e) { debug('create/cache error ' + e.message); return; }
+    // Los juegos vienen empaquetados en config.local.js (los obtiene el PC en cada deploy).
     client.recentGames(function (err, games) {
+      debug('recentGames err=' + (err ? err.code + ' ' + err.message : 'null') + ' games=' + (games ? games.length : 'null'));
       try {
         if (err && err.code === 'AUTH_EXPIRED') setBanner('Renueva el token de PSN (pídeselo a Claude)');
         if (games) showPsnGames(games);
-      } catch (e) { /* la cuadricula sigue funcionando */ }
+        debug('rows=' + personal.length + ' body=' + document.body.className);
+      } catch (e) { debug('show error ' + e.message); }
     });
   }
 

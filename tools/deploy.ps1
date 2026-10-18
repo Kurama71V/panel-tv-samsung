@@ -21,8 +21,13 @@ function Run($label, $exe, $argList, $okPattern) {
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir | Out-Null }
 if (Test-Path $wgt) { Remove-Item $wgt -Force }
 
+# Juegos recientes de PSN (en el PC: la TV no puede pedir tokens a Sony). Si falla, se
+# empaquetan los anteriores y el despliegue sigue.
+Write-Host '== psn-setup'
+& node (Join-Path $PSScriptRoot 'psn-setup.js') --deploy 2>&1 | ForEach-Object { Write-Host $_ }
+if ($LASTEXITCODE -ne 0) { Write-Host "AVISO: psn-setup fallo (exit $LASTEXITCODE); se usan los juegos anteriores" }
 Run 'build-config' 'node' @((Join-Path $PSScriptRoot 'build-config.js')) 'config.local.js generado'
-Run 'sdb connect'$sdb @('connect', '192.168.1.128') 'connected'
+Run 'sdb connect' $sdb @('connect', '192.168.1.128') 'connected'
 Run 'package' $tizen @('package', '-t', 'wgt', '-s', 'panel-tv', '-o', $outDir, '--', (Join-Path $root 'app')) 'Package File Location'
 
 # tizen package nombra el wgt segun el <name>: normalizar a PanelTV.wgt
