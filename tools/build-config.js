@@ -44,7 +44,14 @@ const google = googleRaw && googleRaw.clientId
   ? { clientId: googleRaw.clientId, clientSecret: googleRaw.clientSecret || '' }
   : null;
 
-const config = { psn: psn, google: google };
+// El tiempo (Open-Meteo): Castellón de la Plana por defecto; configurable con PANEL_WEATHER_LAT/LON/TZ.
+const weather = {
+  latitude: Number(process.env.PANEL_WEATHER_LAT) || 39.98567,
+  longitude: Number(process.env.PANEL_WEATHER_LON) || -0.04935,
+  timezone: process.env.PANEL_WEATHER_TZ || 'Europe/Madrid'
+};
+
+const config = { psn: psn, google: google, weather: weather };
 // Solo para diagnóstico: PANEL_DEBUG_URL=http://<pc>:8765/log envía estados al logserver.
 if (process.env.PANEL_DEBUG_URL) config.debugUrl = process.env.PANEL_DEBUG_URL;
 const content = '// GENERADO por tools/build-config.js desde secrets/. No editar ni subir a git.\n' +

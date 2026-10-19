@@ -100,9 +100,36 @@
   function refreshHeader() {
     var now = new Date();
     $('greeting').textContent = ui.greeting(now.getHours(), now.getMinutes());
-    $('clock').textContent = ui.formatClock(now);
+    $('clock-time').textContent = ui.formatClock(now);
     $('last-used').textContent = usage.label(now.getTime()) || '';
   }
+  // Tiempo junto al reloj: "21:40 · 🌧️ 17°"; sin datos, solo el reloj.
+  function showWeather(w) {
+    var text = ui.formatWeather(w);
+    var el = $('weather');
+    el.textContent = text ? ' · ' + text : '';
+    el.className = text ? 'has' : '';
+  }
+
+  var WEATHER_REFRESH_MS = 30 * 60 * 1000;
+  function loadWeather() {
+    var cfg = Panel.config || {};
+    var client;
+    try {
+      client = Panel.weather.create(Panel.http, storage, function () { return Date.now(); }, cfg.weather);
+    } catch (e) { debug('weather create error ' + e.message); return; }
+    function once() {
+      client.current(function (err, w) {
+        perf('weather ' + (w ? w.temp + '/' + w.code : 'none') + (err ? ' err=' + err.code : ''));
+        try {
+          if (w) showWeather(w); // los fallos son silenciosos: se queda lo último (o solo el reloj)
+        } catch (e) { debug('weather show error ' + e.message); }
+      });
+    }
+    once();
+    setInterval(once, WEATHER_REFRESH_MS);
+  }
+
   function scheduleClock() {
     var now = new Date();
     var wait = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
@@ -807,6 +834,7 @@
     setTimeout(loadPsn, 0);
     setTimeout(loadYoutube, 50);
     setTimeout(loadApps, 100);
+    setTimeout(loadWeather, 150);
   }
 
   Panel.main = { setRows: setRows, setRow: setRow, setBanner: setBanner, toast: toast };

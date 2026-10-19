@@ -9,6 +9,38 @@
     return 'Buenas noches';
   }
 
+  // Modo noche: misma franja que "Buenas noches" (20:30–05:59).
+  function isNight(hour, minute) {
+    return greeting(hour, minute) === 'Buenas noches';
+  }
+
+  var VS = '️';
+  var ICON_SUN = '☀' + VS, ICON_MOON = '🌙', ICON_PARTLY = '🌤' + VS,
+      ICON_CLOUD = '☁' + VS, ICON_FOG = '🌫' + VS, ICON_DRIZZLE = '🌦' + VS,
+      ICON_RAIN = '🌧' + VS, ICON_SNOW = '🌨' + VS, ICON_STORM = '⛈' + VS;
+
+  // Emoji del tiempo según el código WMO de Open-Meteo; "" si no se conoce.
+  function weatherIcon(code, isDay) {
+    var day = !!isDay;
+    if (code === 0) return day ? ICON_SUN : ICON_MOON;
+    if (code === 1 || code === 2) return day ? ICON_PARTLY : ICON_CLOUD;
+    if (code === 3) return ICON_CLOUD;
+    if (code === 45 || code === 48) return ICON_FOG;
+    if (code >= 51 && code <= 57) return ICON_DRIZZLE;
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ICON_RAIN;
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ICON_SNOW;
+    if (code >= 95 && code <= 99) return ICON_STORM;
+    return '';
+  }
+
+  // "🌧️ 17°" (temperatura redondeada, sin "-0"); "" sin datos válidos.
+  function formatWeather(w) {
+    if (!w || typeof w.temp !== 'number' || !isFinite(w.temp)) return '';
+    var t = Math.round(w.temp);
+    var icon = weatherIcon(w.code, w.isDay);
+    return (icon ? icon + ' ' : '') + (t < 0 ? '-' + (-t) : '' + (t === 0 ? 0 : t)) + '°';
+  }
+
   function pad2(n) {
     return n < 10 ? '0' + n : '' + n;
   }
@@ -159,6 +191,9 @@
     formatPlayStats: formatPlayStats,
     formatProfile: formatProfile,
     greeting: greeting,
+    isNight: isNight,
+    weatherIcon: weatherIcon,
+    formatWeather: formatWeather,
     formatClock: formatClock,
     visibleRows: visibleRows,
     rowOffset: rowOffset,
