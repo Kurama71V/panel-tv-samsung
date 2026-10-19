@@ -226,3 +226,32 @@ test('serialize: ids conocidos siguen el orden del editor y saved previo inváli
   assert.deepStrictEqual(layout.serialize(s, 'basura'), layout.serialize(s));
   assert.strictEqual(layout.serialize(s).order[0], 'rJeHak5zRg.Spotify');
 });
+
+var SKY = app('skysh0WTIM.SkyShowtime', 'SkyShowtime');
+
+test('merge: app extra con branding (SkyShowtime) usa logo, fondo, accent e info de marca', function () {
+  var b = catalog.BRANDS['skysh0WTIM.SkyShowtime'];
+  assert.ok(b, 'BRANDS tiene SkyShowtime');
+  var out = layout.merge(TILES, [SKY], null);
+  var e = out[out.length - 1];
+  assert.strictEqual(e.id, 'skysh0WTIM.SkyShowtime');
+  assert.strictEqual(e.visible, false); // sigue oculta por defecto
+  assert.strictEqual(e.tile.logo, 'img/logos/skyshowtime.png');
+  assert.strictEqual(e.tile.background, 'img/bg/skyshowtime.jpg');
+  assert.strictEqual(e.tile.accent, b.accent);
+  assert.strictEqual(e.tile.info, 'Series y películas');
+  assert.strictEqual(e.tile.appId, 'skysh0WTIM.SkyShowtime');
+  assert.strictEqual(e.tile.extra, true);
+  assert.strictEqual(e.tile.brand, true);
+  assert.strictEqual(out.length, TILES.length + 1);
+});
+
+test('merge: app extra sin branding mantiene el comportamiento actual', function () {
+  var out = layout.merge(TILES, [SPOTIFY], null);
+  var t = out[out.length - 1].tile;
+  assert.strictEqual(t.logo, null);
+  assert.strictEqual(t.background, null);
+  assert.strictEqual(t.accent, null);
+  assert.strictEqual(t.info, 'Aplicación');
+  assert.ok(!t.brand);
+});

@@ -24,6 +24,13 @@
       logo: 'img/logos/settings.png', background: 'img/bg/settings.jpg', accent: '#5f6368' }
   ];
 
-  Panel.exportModule('catalog', { TILES: TILES }, mod);
+  // Marca de apps conocidas que no estan en los 10 tiles fijos (se ocultan hasta activarlas en Editar panel).
+  // layout.merge la aplica a las apps extra cuyo appId coincida.
+  var BRANDS = {
+    'skysh0WTIM.SkyShowtime': { logo: 'img/logos/skyshowtime.png', background: 'img/bg/skyshowtime.jpg',
+      accent: '#5b3df5', info: 'Series y películas' }
+  };
+
+  Panel.exportModule('catalog', { TILES: TILES, BRANDS: BRANDS }, mod);
 })(typeof module !== 'undefined' ? require('./namespace.js') : Panel,
    typeof module !== 'undefined' ? module : undefined);

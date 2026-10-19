@@ -74,3 +74,13 @@ test('todos los accesos tienen linea info (R8)', function () {
     assert.ok(TILES[i].info, 'falta info en ' + TILES[i].id);
   }
 });
+
+test('BRANDS: SkyShowtime con logo, fondo, accent e info; no esta en los 10 tiles', function () {
+  var b = catalog.BRANDS['skysh0WTIM.SkyShowtime'];
+  assert.ok(b);
+  assert.strictEqual(b.logo, 'img/logos/skyshowtime.png');
+  assert.strictEqual(b.background, 'img/bg/skyshowtime.jpg');
+  assert.ok(/^#[0-9a-f]{6}$/i.test(b.accent));
+  assert.strictEqual(b.info, 'Series y películas');
+  for (var i = 0; i < TILES.length; i++) assert.notStrictEqual(TILES[i].appId, 'skysh0WTIM.SkyShowtime');
+});

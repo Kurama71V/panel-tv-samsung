@@ -37,7 +37,17 @@
     return 'file://' + path;
   }
 
+  var BRANDS = (typeof module !== 'undefined' ? require('./catalog.js') : Panel.catalog || {}).BRANDS || {};
+
   function appTile(app) {
+    var b = Object.prototype.hasOwnProperty.call(BRANDS, app.id) ? BRANDS[app.id] : null;
+    if (b) {
+      return {
+        id: app.id, name: b.name || app.name || app.id, kind: 'app', appId: app.id, info: b.info || 'Aplicación',
+        logo: b.logo || null, icon: iconUrl(app.iconPath), background: b.background || null,
+        accent: b.accent || null, extra: true, brand: true
+      };
+    }
     return {
       id: app.id, name: app.name || app.id, kind: 'app', appId: app.id, info: 'Aplicación',
       logo: null, icon: iconUrl(app.iconPath), background: null, accent: null, extra: true

@@ -192,15 +192,19 @@
   }
   // Logo oficial (catálogo) o icono de Samsung (apps instaladas) dentro de `box`.
   function appendLogo(box, t) {
-    var src = t.extra ? t.icon : t.logo;
+    var src = (t.extra && !t.brand) ? t.icon : t.logo;
     if (!src) { box.appendChild(initialsEl(t.name)); return; }
     var img = document.createElement('img');
-    if (t.extra) img.onerror = iconFallback(t.name);
+    if (t.extra && !t.brand) img.onerror = iconFallback(t.name);
     img.src = src;
     img.setAttribute('alt', '');
     box.appendChild(img);
   }
-  function tileClass(t) { return t.extra ? 't-app' : 't-' + t.id; }
+  // Apps extra con marca (catalog.BRANDS) usan t-<nombre de paquete en minusculas>, p. ej. t-skyshowtime.
+  function tileClass(t) {
+    if (t.brand) return 't-brand t-' + String(t.appId).replace(/^.*[.]/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return t.extra ? 't-app' : 't-' + t.id;
+  }
 
   function buildGrid() {
     var grid = $('grid');

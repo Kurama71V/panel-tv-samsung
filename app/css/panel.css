@@ -104,6 +104,9 @@ html, body {
 .t-livetv { background: linear-gradient(135deg, #1428a0, #050a3a); }
 .t-settings { background: linear-gradient(135deg, #5f6368, #222); }
 .t-tizentube .logo img, .t-switch .logo img { max-height: 70%; }
+/* Apps extra con marca (catalog.BRANDS) */
+.t-skyshowtime { background: linear-gradient(135deg, #5b3df5, #140a3a); }
+.t-brand .logo img { max-width: 80%; max-height: 50%; }
 /* Apps instaladas fuera del catálogo: icono de Samsung sobre degradado neutro */
 .t-app { background: linear-gradient(135deg, #3a3f4b, #15181e); }
 .t-app .logo img { max-width: 50%; max-height: 58%; border-radius: 18px; }
