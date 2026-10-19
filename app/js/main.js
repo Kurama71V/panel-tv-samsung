@@ -635,7 +635,7 @@
 
   function citySearch(text) {
     var q = String(text).replace(/^\s+|\s+$/g, '');
-    if (q.length < 2) { cityMsg('Escribe al menos 2 letras'); return; }
+    if (q.length < 2) { city.pick = false; cityMsg('Escribe al menos 2 letras'); return; }
     var token = ++city.token;
     city.query = q;
     cityMsg('Buscando...');
@@ -665,8 +665,8 @@
   function cityKey(e) {
     var k = e.keyCode;
     var inp = $('city-input');
-    debug('cityKey ' + k + (document.activeElement === inp ? ' typing' : ''));
     if (document.activeElement === inp) { // el teclado de Tizen tiene el mando
+      if (k === KEY_OK || k === KEY_IME_DONE || k === KEY_IME_CANCEL || k === KEY_BACK) debug('city ime key ' + k);
       if (k === KEY_OK || k === KEY_IME_DONE) {
         e.preventDefault();
         if (city.timer) { clearTimeout(city.timer); city.timer = null; }

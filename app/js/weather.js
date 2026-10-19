@@ -31,8 +31,11 @@
           timezone: str(s.timezone, DEFAULTS.timezone) };
       }
     } catch (e) { /* corrupta: se ignora */ }
-    return { name: str(cfg.name, isNum(cfg.latitude) ? '' : DEFAULTS.name),
-      latitude: num(cfg.latitude, DEFAULTS.latitude), longitude: num(cfg.longitude, DEFAULTS.longitude),
+    var clat = num(cfg.latitude, DEFAULTS.latitude);
+    var clon = num(cfg.longitude, DEFAULTS.longitude);
+    var isDefault = clat === DEFAULTS.latitude && clon === DEFAULTS.longitude;
+    return { name: str(cfg.name, isDefault ? DEFAULTS.name : ''),
+      latitude: clat, longitude: clon,
       timezone: str(cfg.timezone, DEFAULTS.timezone) };
   }
 
@@ -77,6 +80,7 @@
       try {
         var c = JSON.parse(storage.getItem(CACHE_KEY) || 'null');
         if (!c || !isNum(c.temp) || !isNum(c.code) || !isNum(c.at)) return null;
+        if ((isNum(c.latitude) && c.latitude !== lat) || (isNum(c.longitude) && c.longitude !== lon)) return null;
         if (now() - c.at >= MAX_AGE_MS || c.at > now() + MAX_AGE_MS) return null;
         return { temp: c.temp, code: c.code, isDay: c.isDay ? 1 : 0 };
       } catch (e) {
@@ -102,7 +106,7 @@
         var w = res && res.status === 200 ? parse(res.text) : null;
         if (!w) { cb({ code: 'BAD_RESPONSE', message: 'Respuesta del tiempo no válida' }, c); return; }
         try {
-          storage.setItem(CACHE_KEY, JSON.stringify({ temp: w.temp, code: w.code, isDay: w.isDay, at: now() }));
+          storage.setItem(CACHE_KEY, JSON.stringify({ temp: w.temp, code: w.code, isDay: w.isDay, at: now(), latitude: lat, longitude: lon }));
         } catch (e) { /* lleno */ }
         cb(null, w);
       });

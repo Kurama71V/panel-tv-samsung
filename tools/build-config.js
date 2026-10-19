@@ -46,6 +46,7 @@ const google = googleRaw && googleRaw.clientId
 
 // El tiempo (Open-Meteo): Castellón de la Plana por defecto; configurable con PANEL_WEATHER_LAT/LON/TZ.
 const weather = {
+  name: process.env.PANEL_WEATHER_NAME || 'Castellón de la Plana',
   latitude: Number(process.env.PANEL_WEATHER_LAT) || 39.98567,
   longitude: Number(process.env.PANEL_WEATHER_LON) || -0.04935,
   timezone: process.env.PANEL_WEATHER_TZ || 'Europe/Madrid'

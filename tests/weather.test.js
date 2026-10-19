@@ -79,7 +79,7 @@ test('weather.create: red OK entrega datos y guarda caché', function () {
   assert.strictEqual(calls[0][0], null);
   assert.deepStrictEqual(calls[0][1], { temp: 17.1, code: 61, isDay: 1 });
   var saved = JSON.parse(st.data['panel.weather']);
-  assert.deepStrictEqual(saved, { temp: 17.1, code: 61, isDay: 1, at: NOW });
+  assert.deepStrictEqual(saved, { temp: 17.1, code: 61, isDay: 1, at: NOW, latitude: 39.98567, longitude: -0.04935 });
 });
 
 test('weather.create: la URL lleva lat/lon/timezone exactos', function () {
@@ -192,4 +192,20 @@ test('create: usa la ubicación guardada en la URL del forecast', function () {
 
 test('geocodingUrl codifica el texto', function () {
   assert.strictEqual(weather.geocodingUrl('a b'), 'https://geocoding-api.open-meteo.com/v1/search?name=a%20b&count=6&language=es');
+});
+
+test('locationFor: config sin name pero con coordenadas por defecto -> Castellón de la Plana', function () {
+  assert.strictEqual(weather.locationFor(CFG, fakeStorage()).name, 'Castellón de la Plana');
+  assert.strictEqual(weather.locationFor({ latitude: 1, longitude: 2 }, fakeStorage()).name, '');
+});
+
+test('caché: se ignora si las coordenadas guardadas son de otra ciudad; se guardan al escribir', function () {
+  var st = fakeStorage({ 'panel.weather': JSON.stringify({ temp: 10, code: 3, isDay: 1, at: NOW - HOUR, latitude: 40.4, longitude: -3.7 }) });
+  var http = fakeHttp({ res: { status: 200, text: OK_BODY } });
+  var got = [];
+  weather.create(http, st, function () { return NOW; }, CFG).current(function (e, w) { got.push(w.temp); });
+  assert.deepStrictEqual(got, [17.1]); // sin la caché de Madrid
+  var saved = JSON.parse(st.data['panel.weather']);
+  assert.strictEqual(saved.latitude, 39.98567);
+  assert.strictEqual(saved.longitude, -0.04935);
 });
