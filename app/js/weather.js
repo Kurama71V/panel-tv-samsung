@@ -6,7 +6,8 @@
   //   cb(null, { temp, code, isDay }) o cb(err, cacheONull); err.code = NETWORK | BAD_RESPONSE.
   var CACHE_KEY = 'panel.weather';
   var MAX_AGE_MS = 3 * 60 * 60 * 1000;
-  var DEFAULTS = { latitude: 39.98567, longitude: -0.04935, timezone: 'Europe/Madrid' };
+  var LOCATION_KEY = 'panel.weather.location'; // ciudad elegida por el usuario
+  var DEFAULTS = { name: 'Castellón de la Plana', latitude: 39.98567, longitude: -0.04935, timezone: 'Europe/Madrid' };
 
   function num(v, def) {
     return typeof v === 'number' && isFinite(v) ? v : def;
@@ -16,11 +17,59 @@
     return typeof n === 'number' && isFinite(n);
   }
 
-  function create(http, storage, now, config) {
+  function str(v, def) {
+    return typeof v === 'string' && v ? v : def;
+  }
+
+  // Ubicación: la guardada (válida) > config > Castellón por defecto.
+  function locationFor(config, storage) {
     var cfg = config || {};
-    var lat = num(cfg.latitude, DEFAULTS.latitude);
-    var lon = num(cfg.longitude, DEFAULTS.longitude);
-    var tz = typeof cfg.timezone === 'string' && cfg.timezone ? cfg.timezone : DEFAULTS.timezone;
+    try {
+      var s = JSON.parse(storage.getItem(LOCATION_KEY) || 'null');
+      if (s && isNum(s.latitude) && isNum(s.longitude)) {
+        return { name: str(s.name, ''), latitude: s.latitude, longitude: s.longitude,
+          timezone: str(s.timezone, DEFAULTS.timezone) };
+      }
+    } catch (e) { /* corrupta: se ignora */ }
+    return { name: str(cfg.name, isNum(cfg.latitude) ? '' : DEFAULTS.name),
+      latitude: num(cfg.latitude, DEFAULTS.latitude), longitude: num(cfg.longitude, DEFAULTS.longitude),
+      timezone: str(cfg.timezone, DEFAULTS.timezone) };
+  }
+
+  function geocodingUrl(text) {
+    return 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(text) +
+      '&count=6&language=es';
+  }
+
+  // Respuesta del geocoder -> [{ name, label, latitude, longitude, timezone }]
+  function parseGeocoding(text) {
+    var out = [];
+    try {
+      var results = JSON.parse(text).results;
+      if (Object.prototype.toString.call(results) !== '[object Array]') return [];
+      for (var i = 0; i < results.length; i++) {
+        var r = results[i];
+        if (!r || typeof r.name !== 'string' || !r.name || !isNum(r.latitude) || !isNum(r.longitude)) continue;
+        var extra = [];
+        if (typeof r.admin1 === 'string' && r.admin1) extra.push(r.admin1);
+        if (typeof r.country === 'string' && r.country) extra.push(r.country);
+        out.push({
+          name: r.name,
+          label: extra.length ? r.name + ' — ' + extra.join(', ') : r.name,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          timezone: str(r.timezone, DEFAULTS.timezone)
+        });
+      }
+    } catch (e) { return []; }
+    return out;
+  }
+
+  function create(http, storage, now, config) {
+    var loc = locationFor(config, storage);
+    var lat = loc.latitude;
+    var lon = loc.longitude;
+    var tz = loc.timezone;
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,weather_code,is_day&timezone=' + encodeURIComponent(tz);
 
@@ -62,6 +111,6 @@
     return { current: current };
   }
 
-  Panel.exportModule('weather', { create: create }, mod);
+  Panel.exportModule('weather', { create: create, locationFor: locationFor, parseGeocoding: parseGeocoding, geocodingUrl: geocodingUrl }, mod);
 })(typeof module !== 'undefined' ? require('./namespace.js') : Panel,
    typeof module !== 'undefined' ? module : undefined);

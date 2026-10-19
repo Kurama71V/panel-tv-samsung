@@ -142,3 +142,54 @@ test('weather.create: JSON roto o status != 200 -> error sin excepción', functi
     assert.strictEqual(st.data['panel.weather'], undefined);
   });
 });
+
+// --- Tarea 12: selector de ciudad
+var GEO = JSON.stringify({ results: [
+  { name: 'Valencia', latitude: 39.46975, longitude: -0.37739, timezone: 'Europe/Madrid', admin1: 'Comunidad Valenciana', country: 'España' },
+  { name: 'Sin coords', admin1: 'X', country: 'Y' }
+] });
+
+test('parseGeocoding: lista con etiqueta y descarta sin coordenadas', function () {
+  var r = weather.parseGeocoding(GEO);
+  assert.strictEqual(r.length, 1);
+  assert.deepStrictEqual(r[0], { name: 'Valencia', label: 'Valencia — Comunidad Valenciana, España',
+    latitude: 39.46975, longitude: -0.37739, timezone: 'Europe/Madrid' });
+});
+
+test('parseGeocoding: JSON roto o sin results -> []', function () {
+  assert.deepStrictEqual(weather.parseGeocoding('{no'), []);
+  assert.deepStrictEqual(weather.parseGeocoding('{}'), []);
+  assert.deepStrictEqual(weather.parseGeocoding(null), []);
+});
+
+test('parseGeocoding: sin admin1/country y sin timezone', function () {
+  var r = weather.parseGeocoding(JSON.stringify({ results: [{ name: 'Foo', latitude: 1, longitude: 2 }] }));
+  assert.strictEqual(r[0].label, 'Foo');
+  assert.strictEqual(r[0].timezone, 'Europe/Madrid');
+});
+
+test('locationFor: guardada > config > por defecto; corrupta se ignora', function () {
+  var saved = { name: 'Valencia', latitude: 39.4, longitude: -0.3, timezone: 'Europe/Madrid' };
+  var st = fakeStorage({ 'panel.weather.location': JSON.stringify(saved) });
+  assert.deepStrictEqual(weather.locationFor({ latitude: 1, longitude: 2, timezone: 'UTC' }, st), saved);
+  var cfg = weather.locationFor({ name: 'Cfg', latitude: 1, longitude: 2, timezone: 'UTC' }, fakeStorage());
+  assert.deepStrictEqual(cfg, { name: 'Cfg', latitude: 1, longitude: 2, timezone: 'UTC' });
+  var def = weather.locationFor(undefined, fakeStorage());
+  assert.strictEqual(def.latitude, 39.98567);
+  assert.strictEqual(def.name, 'Castellón de la Plana');
+  var bad = fakeStorage({ 'panel.weather.location': '{"latitude":"x"' });
+  assert.strictEqual(weather.locationFor(CFG, bad).latitude, 39.98567);
+  var bad2 = fakeStorage({ 'panel.weather.location': JSON.stringify({ name: 'A', latitude: 'x', longitude: 1 }) });
+  assert.strictEqual(weather.locationFor({ latitude: 5, longitude: 6 }, bad2).latitude, 5);
+});
+
+test('create: usa la ubicación guardada en la URL del forecast', function () {
+  var st = fakeStorage({ 'panel.weather.location': JSON.stringify({ name: 'Bilbao', latitude: 43.26, longitude: -2.93, timezone: 'Europe/Madrid' }) });
+  var http = fakeHttp({ res: { status: 200, text: OK_BODY } });
+  weather.create(http, st, function () { return NOW; }, CFG).current(function () {});
+  assert.ok(http.calls[0].url.indexOf('latitude=43.26&longitude=-2.93') !== -1);
+});
+
+test('geocodingUrl codifica el texto', function () {
+  assert.strictEqual(weather.geocodingUrl('a b'), 'https://geocoding-api.open-meteo.com/v1/search?name=a%20b&count=6&language=es');
+});

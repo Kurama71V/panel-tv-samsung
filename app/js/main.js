@@ -113,22 +113,28 @@
   }
 
   var WEATHER_REFRESH_MS = 30 * 60 * 1000;
+  var WEATHER_LOC_KEY = 'panel.weather.location';
+  var weatherTimer = null;
+  var weatherRun = 0; // invalida respuestas de una ciudad anterior
   function loadWeather() {
     var cfg = Panel.config || {};
     var client;
+    var run = ++weatherRun;
+    if (weatherTimer) { clearInterval(weatherTimer); weatherTimer = null; }
     try {
       client = Panel.weather.create(Panel.http, storage, function () { return Date.now(); }, cfg.weather);
     } catch (e) { debug('weather create error ' + e.message); return; }
     function once() {
       client.current(function (err, w) {
         perf('weather ' + (w ? w.temp + '/' + w.code : 'none') + (err ? ' err=' + err.code : ''));
+        if (run !== weatherRun) return;
         try {
           if (w) showWeather(w); // los fallos son silenciosos: se queda lo último (o solo el reloj)
         } catch (e) { debug('weather show error ' + e.message); }
       });
     }
     once();
-    setInterval(once, WEATHER_REFRESH_MS);
+    weatherTimer = setInterval(once, WEATHER_REFRESH_MS);
   }
 
   function scheduleClock() {
@@ -457,7 +463,7 @@
   }
 
   // --- Editar panel (overlay): lista de todos los elementos con Mostrar/Ocultar y orden.
-  var editor = null; // { entries, index, grabbed, off, els: { id: el } }
+  var editor = null; // { entries, index, grabbed, off, els: { id: el } }; index -1 = fila de ciudad
 
   function editorItem(entry) {
     var t = entry.tile;
@@ -516,13 +522,17 @@
       if (list.childNodes[i] !== el) list.insertBefore(el, list.childNodes[i] || null);
       if (en.visible) shown++;
     }
+    $('ed-city').className = 'ed-item' + (editor.index === -1 ? ' foc' : '');
+    $('ed-city-text').textContent = cityRowText();
     $('ed-count').textContent = shown + ' de ' + editor.entries.length + ' visibles';
-    setHelp(editor.grabbed
+    setHelp(editor.index === -1
+      ? ['OK Cambiar la ciudad del tiempo · ↓ Elementos · ', ['k-yellow', 'Amarillo'], ' o Atrás Guardar y salir']
+      : editor.grabbed
       ? ['↑↓ Mover a otra posición · ', ['k-red', 'Rojo'], ' u OK Soltar']
       : ['↑↓ Elegir · OK Mostrar/Ocultar · ', ['k-red', 'Rojo'], ' Coger para mover · ',
         ['k-yellow', 'Amarillo'], ' o Atrás Guardar y salir']);
     var viewH = $('ed-view').clientHeight;
-    editor.off = ui.keepInView(editor.off, editor.index, ED_ITEM_H, ED_GAP, viewH, editor.entries.length);
+    editor.off = ui.keepInView(editor.off, Math.max(0, editor.index), ED_ITEM_H, ED_GAP, viewH, editor.entries.length);
     list.style.transform = 'translateY(' + (-editor.off) + 'px)';
   }
 
@@ -554,11 +564,16 @@
     if (k === KEY_UP || k === KEY_DOWN) {
       e.preventDefault();
       var d = k === KEY_UP ? -1 : 1;
-      var to = Math.max(0, Math.min(n - 1, editor.index + d));
+      var to = Math.max(editor.grabbed ? 0 : -1, Math.min(n - 1, editor.index + d));
       if (to === editor.index) return;
-      if (editor.grabbed) editor.entries = layout.move(editor.entries, cur.id, d);
+      if (editor.grabbed && cur) editor.entries = layout.move(editor.entries, cur.id, d);
       editor.index = to;
       renderEditor();
+      return;
+    }
+    if (editor.index === -1) {
+      if (k === KEY_OK) { e.preventDefault(); openCity(); return; }
+      if (k === KEY_RED || k === KEY_LEFT || k === KEY_RIGHT) e.preventDefault();
       return;
     }
     if (k === KEY_RED || (k === KEY_OK && editor.grabbed)) {
@@ -578,7 +593,122 @@
     if (k === KEY_LEFT || k === KEY_RIGHT) e.preventDefault();
   }
 
+  // --- Buscador de ciudad (desde Editar panel)
+  var KEY_IME_DONE = 65376, KEY_IME_CANCEL = 65385; // Hecho / Cancelar del teclado de Tizen
+  var CITY_DEBOUNCE_MS = 600;
+  var city = null; // { results, idx (-1 = campo de texto), query, token, timer, pick }
+
+  function cityRowText() {
+    var loc = Panel.weather.locationFor((Panel.config || {}).weather, storage);
+    return 'Ciudad del tiempo: ' + (loc.name || 'personalizada');
+  }
+
+  function cityMsg(text) { $('city-msg').textContent = text || ''; }
+
+  function renderCity() {
+    var box = $('city-list');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    for (var i = 0; i < city.results.length; i++) {
+      var el = document.createElement('div');
+      el.className = 'city-item' + (i === city.idx ? ' foc' : '');
+      el.textContent = city.results[i].label;
+      box.appendChild(el);
+    }
+    $('city-input').className = city.idx === -1 ? 'foc' : '';
+  }
+
+  function openCity() {
+    city = { results: [], idx: -1, query: '', token: 0, timer: null, pick: false };
+    $('city-input').value = '';
+    cityMsg('');
+    $('city').className = 'show';
+    renderCity();
+  }
+
+  function closeCity() {
+    if (city && city.timer) clearTimeout(city.timer);
+    if (city) city.token++;
+    city = null;
+    $('city-input').blur();
+    $('city').className = '';
+  }
+
+  function citySearch(text) {
+    var q = String(text).replace(/^\s+|\s+$/g, '');
+    if (q.length < 2) { cityMsg('Escribe al menos 2 letras'); return; }
+    var token = ++city.token;
+    city.query = q;
+    cityMsg('Buscando...');
+    try {
+      Panel.http.request({ method: 'GET', url: Panel.weather.geocodingUrl(q), timeout: 10000 }, function (err, res) {
+        if (!city || token !== city.token) return;
+        var list = !err && res && res.status === 200 ? Panel.weather.parseGeocoding(res.text) : null;
+        if (!list) { city.results = []; city.pick = false; cityMsg('Sin conexión'); renderCity(); return; }
+        city.results = list;
+        cityMsg(list.length ? '' : 'Sin resultados');
+        if (city.pick) { city.idx = list.length ? 0 : -1; city.pick = false; }
+        else if (city.idx >= list.length) city.idx = -1;
+        renderCity();
+      });
+    } catch (e) { cityMsg('Sin conexión'); }
+  }
+
+  function saveCity(r) {
+    writeJson(WEATHER_LOC_KEY, { name: r.name, latitude: r.latitude, longitude: r.longitude, timezone: r.timezone });
+    try { storage.setItem('panel.weather', ''); } catch (e) { /* sin almacenamiento */ }
+    closeCity();
+    if (editor) renderEditor();
+    toast('Tiempo en ' + r.name);
+    loadWeather();
+  }
+
+  function cityKey(e) {
+    var k = e.keyCode;
+    var inp = $('city-input');
+    debug('cityKey ' + k + (document.activeElement === inp ? ' typing' : ''));
+    if (document.activeElement === inp) { // el teclado de Tizen tiene el mando
+      if (k === KEY_OK || k === KEY_IME_DONE) {
+        e.preventDefault();
+        if (city.timer) { clearTimeout(city.timer); city.timer = null; }
+        inp.blur();
+        city.pick = true;
+        citySearch(inp.value);
+        renderCity();
+      } else if (k === KEY_IME_CANCEL || k === KEY_BACK) {
+        e.preventDefault();
+        inp.blur();
+      }
+      return; // flechas y letras: del teclado
+    }
+    if (k === KEY_BACK) { e.preventDefault(); closeCity(); return; }
+    if (k === KEY_UP || k === KEY_DOWN) {
+      e.preventDefault();
+      city.idx = Math.max(-1, Math.min(city.results.length - 1, city.idx + (k === KEY_UP ? -1 : 1)));
+      renderCity();
+      return;
+    }
+    if (k === KEY_OK) {
+      e.preventDefault();
+      if (city.idx === -1) inp.focus(); // abre el teclado
+      else saveCity(city.results[city.idx]);
+      return;
+    }
+    if (k === KEY_LEFT || k === KEY_RIGHT) e.preventDefault();
+  }
+
+  function onCityInput() {
+    if (!city) return;
+    if (city.timer) clearTimeout(city.timer);
+    var text = $('city-input').value;
+    city.timer = setTimeout(function () {
+      if (!city) return;
+      city.timer = null;
+      if (String(text).replace(/\s+/g, '').length >= 3) citySearch(text);
+    }, CITY_DEBOUNCE_MS);
+  }
+
   function onKey(e) {
+    if (city) { cityKey(e); return; }
     if (loginOpen) { // el overlay de YouTube captura el mando
       if (e.keyCode === KEY_BACK || e.keyCode === KEY_OK || (e.keyCode >= 37 && e.keyCode <= 40)) e.preventDefault();
       if (e.keyCode === KEY_BACK) closeLogin();
@@ -832,6 +962,7 @@
     refreshHdmi();
     setInterval(refreshHdmi, HDMI_POLL_MS);
     document.addEventListener('keydown', onKey);
+    $('city-input').addEventListener('input', onCityInput);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) { refreshHeader(); refreshHdmi(); }
     });

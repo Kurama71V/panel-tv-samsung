@@ -174,6 +174,24 @@ html, body {
 #login-code { font-size: 140px; letter-spacing: 12px; font-weight: bold; min-height: 160px; }
 #login-msg { font-size: 30px; opacity: .8; margin-top: 50px; }
 
+/* Buscador de ciudad del tiempo */
+#city { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.94); display: none; z-index: 20; }
+#city.show { display: block; }
+#city-box { position: absolute; left: 410px; width: 1100px; top: 80px; }
+#city-title { font-size: 52px; font-weight: 800; margin-bottom: 28px; }
+#city-input {
+  display: block; width: 1040px; height: 76px; padding: 0 24px; font-size: 36px; color: #fff;
+  background: rgba(255,255,255,.1); border: 3px solid rgba(255,255,255,.35); border-radius: 14px; outline: none;
+}
+#city-input.foc { border-color: #fff; background: rgba(255,255,255,.18); }
+#city-msg { min-height: 40px; margin: 18px 0 10px; font-size: 28px; opacity: .85; }
+.city-item {
+  height: 76px; margin-bottom: 10px; padding: 0 30px; border-radius: 14px; background: rgba(255,255,255,.06);
+  line-height: 76px; font-size: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.city-item.foc { background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 3px #fff; }
+#city-help { position: absolute; top: 880px; width: 1100px; text-align: center; font-size: 26px; opacity: .8; }
+
 /* Editar panel (botón amarillo): lista de elementos con Mostrar/Ocultar y orden */
 #editor {
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 10; display: none;
@@ -183,8 +201,8 @@ html, body {
 #ed-head { position: absolute; left: 410px; width: 1100px; top: 64px; }
 #ed-title { font-size: 56px; font-weight: 800; }
 #ed-count { font-size: 26px; opacity: .7; margin-top: 6px; }
-/* Alto = 8 elementos (84 px + 10 de hueco); deben coincidir con ED_ITEM_H/ED_GAP en main.js */
-#ed-view { position: absolute; left: 410px; width: 1100px; top: 196px; height: 742px; overflow: hidden; }
+/* Debajo de #ed-city; elementos de 84 px + 10 de hueco; deben coincidir con ED_ITEM_H/ED_GAP en main.js */
+#ed-view { position: absolute; left: 410px; width: 1100px; top: 244px; height: 700px; overflow: hidden; }
 #ed-list { transition: transform 150ms ease; }
 .ed-item {
   position: relative; height: 84px; margin-bottom: 10px; border-radius: 14px;
@@ -220,6 +238,9 @@ html, body {
 .ed-item.off .ed-track { background: #555b66; }
 .ed-item.off .ed-track i { left: 4px; }
 .ed-item.off .ed-icon, .ed-item.off .ed-name { opacity: .45; }
+#ed-city { position: absolute; left: 410px; width: 1100px; top: 148px; margin-bottom: 0; background: rgba(46,134,222,.25); }
+#ed-city.foc { background: rgba(46,134,222,.45); }
+#ed-city-text { line-height: 84px; padding-left: 30px; font-size: 32px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ed-help { position: absolute; left: 0; width: 1920px; top: 968px; text-align: center; font-size: 26px; opacity: .85; }
 #ed-help .k-red { color: #ff4b4b; }
 #ed-help .k-yellow { color: #f5c400; }
