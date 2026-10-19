@@ -220,3 +220,15 @@ html, body {
 #ed-help { position: absolute; left: 0; width: 1920px; top: 968px; text-align: center; font-size: 26px; opacity: .85; }
 #ed-help .k-red { color: #ff4b4b; }
 #ed-help .k-yellow { color: #f5c400; }
+
+/* Modo noche (body.night, 20:30–05:59): capa negra ~45 % sobre el fondo y textos/miniaturas al ~85 %.
+   El foco (borde blanco + tile sin atenuar) conserva todo su contraste. */
+#night-shade {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background: #000; opacity: 0; transition: opacity 1000ms ease;
+}
+.night #night-shade { opacity: .45; }
+#hdr, #hero { transition: filter 1000ms ease; }
+.t, .card { transition: transform 150ms ease, box-shadow 150ms ease, filter 1000ms ease; }
+.night #hdr, .night #hero, .night .t, .night .card { filter: brightness(.85); }
+.night .t.foc, .night .card.foc { filter: none; transition: transform 150ms ease, box-shadow 150ms ease, filter 200ms ease; }

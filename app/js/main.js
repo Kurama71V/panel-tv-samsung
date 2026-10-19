@@ -101,6 +101,7 @@
     var now = new Date();
     $('greeting').textContent = ui.greeting(now.getHours(), now.getMinutes());
     $('clock-time').textContent = ui.formatClock(now);
+    setBodyClass('night', ui.isNight(now.getHours(), now.getMinutes()));
     $('last-used').textContent = usage.label(now.getTime()) || '';
   }
   // Tiempo junto al reloj: "21:40 · 🌧️ 17°"; sin datos, solo el reloj.
