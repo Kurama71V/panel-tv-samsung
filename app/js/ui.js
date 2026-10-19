@@ -40,6 +40,19 @@
     return Math.min(off, maxOff);
   }
 
+  // Desplazamiento (px) de una lista para que el elemento `index` se vea entero,
+  // moviéndose lo mínimo desde `current`. Limitado a [0, final de la lista].
+  function keepInView(current, index, itemSize, gap, viewSize, itemCount) {
+    var step = itemSize + gap;
+    var total = itemCount * itemSize + Math.max(0, itemCount - 1) * gap;
+    var maxOff = Math.max(0, total - viewSize);
+    var top = index * step;
+    var off = current;
+    if (top < off) off = top;
+    if (top + itemSize > off + viewSize) off = top + itemSize - viewSize;
+    return Math.max(0, Math.min(off, maxOff));
+  }
+
   // Pinta las filas personalizadas (PSN, YouTube) en `container`, vaciándolo antes.
   // Devuelve [{ id, items, elements }] en el orden pintado, para el foco.
   function renderRows(container, rowsData) {
@@ -149,6 +162,7 @@
     formatClock: formatClock,
     visibleRows: visibleRows,
     rowOffset: rowOffset,
+    keepInView: keepInView,
     renderRows: renderRows
   };
 

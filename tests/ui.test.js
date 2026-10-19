@@ -177,3 +177,22 @@ test('setClass: añade o quita una clase sin pisar las demás', function () {
   assert.strictEqual(ui.setClass('has-rows-x', 'has-rows', true), 'has-rows-x has-rows');
   assert.strictEqual(ui.setClass(undefined, 'x', false), '');
 });
+
+test('keepInView: no se mueve mientras el elemento se vea', function () {
+  // 10 elementos de 100 con hueco 20 en una ventana de 220 (caben 2).
+  assert.strictEqual(ui.keepInView(0, 0, 100, 20, 220, 10), 0);
+  assert.strictEqual(ui.keepInView(0, 1, 100, 20, 220, 10), 0);
+});
+
+test('keepInView: baja lo justo para ver el elemento y sube al volver', function () {
+  assert.strictEqual(ui.keepInView(0, 2, 100, 20, 220, 10), 120);
+  assert.strictEqual(ui.keepInView(120, 1, 100, 20, 220, 10), 120); // 1 sigue visible
+  assert.strictEqual(ui.keepInView(240, 1, 100, 20, 220, 10), 120);
+  assert.strictEqual(ui.keepInView(120, 0, 100, 20, 220, 10), 0);
+});
+
+test('keepInView: nunca pasa del final ni de 0', function () {
+  assert.strictEqual(ui.keepInView(9999, 9, 100, 20, 220, 10), 960);
+  assert.strictEqual(ui.keepInView(-50, 0, 100, 20, 220, 3), 0);
+  assert.strictEqual(ui.keepInView(50, 1, 100, 20, 500, 3), 0); // todo cabe
+});

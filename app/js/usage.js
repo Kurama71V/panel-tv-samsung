@@ -22,7 +22,8 @@
     return 'hace ' + days + (days === 1 ? ' día' : ' días');
   }
 
-  function create(storage, now) {
+  // `nameOf(id)` opcional: nombre de elementos fuera del catálogo (apps instaladas).
+  function create(storage, now, nameOf) {
     function last() {
       try {
         var raw = storage.getItem(KEY);
@@ -47,7 +48,7 @@
       var rec = last();
       if (!rec) return null;
       var diff = Math.max(0, nowMs - rec.at);
-      return 'Última vez: ' + tileName(rec.tileId) + ', ' + ago(diff);
+      return 'Última vez: ' + ((nameOf && nameOf(rec.tileId)) || tileName(rec.tileId)) + ', ' + ago(diff);
     }
 
     return { record: record, last: last, label: label };

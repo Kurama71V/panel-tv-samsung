@@ -7,17 +7,35 @@
   // Deben coincidir con .card (width, margin-right) y el ancho util de #main en panel.css.
   var CARD_W = 240, CARD_GAP = 24, ROW_VIEW_W = 1728;
 
-  var TILES = Panel.catalog.TILES;
+  var CATALOG = Panel.catalog.TILES;
   var ui = Panel.ui;
+  var layout = Panel.layout;
+  var LAYOUT_KEY = 'panel.layout'; // { order, hidden } elegido en Editar panel
+  var APPS_KEY = 'panel.apps';     // últimas apps instaladas vistas (arranque sin esperar a getAppsInfo)
+  var MAX_GRID_ROWS = 2;           // filas de la cuadrícula visibles a la vez; el resto con scroll
+  var ED_ITEM_H = 84, ED_GAP = 10; // deben coincidir con .ed-item en panel.css
 
   function $(id) { return document.getElementById(id); }
 
   // --- Acceso a tizen envuelto: en un navegador de escritorio solo se registra en consola.
   function desktopTizen() {
     function log(msg) { if (window.console) console.log('[sin tizen] ' + msg); }
+    var base = String(window.location.href).replace(/[^/]*([?#].*)?$/, '');
+    // Apps de ejemplo para probar Editar panel en el escritorio.
+    var demoApps = [
+      { id: 'org.tizen.netflix-app', name: 'Netflix', iconPath: '', show: true },
+      { id: 'PanelTV001.Panel', name: 'Panel TV', iconPath: '', show: true },
+      { id: 'PnlDiag002.Diag', name: 'Diag', iconPath: '', show: true },
+      { id: 'demo.service', name: 'Servicio', iconPath: '', show: false },
+      { id: 'demoSpotif.Spotify', name: 'Spotify', iconPath: base + 'icon.png', show: true },
+      { id: 'demoDisney.DisneyPlus', name: 'Disney+', iconPath: '/no/existe.png', show: true },
+      { id: 'demoAppleT.AppleTV', name: 'Apple TV', iconPath: '', show: true },
+      { id: 'demoTwitch.Twitch', name: 'Twitch', iconPath: '/no/existe.png', show: true }
+    ];
     return {
       application: {
         launch: function (id, ok) { log('launch ' + id); if (ok) ok(); },
+        getAppsInfo: function (ok) { setTimeout(function () { ok(demoApps); }, 0); },
         getCurrentApplication: function () { return { exit: function () { log('exit'); } }; }
       },
       systeminfo: {
@@ -35,7 +53,30 @@
     return { getItem: function () { return null; }, setItem: function () {} };
   }
 
-  var usage = Panel.usage.create(safeStorage(), function () { return Date.now(); });
+  var storage = safeStorage();
+  function readJson(key) {
+    try {
+      var raw = storage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function writeJson(key, value) {
+    try { storage.setItem(key, JSON.stringify(value)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  // --- Disposición: catálogo + apps instaladas, filtradas y ordenadas por el usuario.
+  // Se pinta ya con lo guardado; getAppsInfo llega después y solo rehace si cambia algo.
+  var installed = readJson(APPS_KEY);
+  if (Object.prototype.toString.call(installed) !== '[object Array]') installed = [];
+  var entries = layout.merge(CATALOG, installed, readJson(LAYOUT_KEY));
+  var TILES = layout.visibleTiles(entries);
+
+  function entryName(id) {
+    for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i].tile.name;
+    return null;
+  }
+
+  var usage = Panel.usage.create(storage, function () { return Date.now(); }, entryName);
 
   // --- Aviso temporal
   var toastTimer = null;
@@ -78,6 +119,12 @@
   function setBackground(url, fallback) {
     bgWanted = url;
     if (bgTimer) clearTimeout(bgTimer);
+    if (!url) { // sin fondo propio (apps instaladas): fondo oscuro neutro
+      layers[0].className = 'bg-layer';
+      layers[1].className = 'bg-layer';
+      bgShown = null;
+      return;
+    }
     // Pequena espera para no decodificar cada fondo al recorrer rapido la cuadricula.
     bgTimer = setTimeout(function () {
       if (url === bgShown) return;
@@ -100,18 +147,44 @@
 
   // --- Cuadricula
   var tileEls = [];
+
+  // Iniciales sobre un color (app sin icono o con icono que no carga).
+  function initialsEl(name) {
+    var d = document.createElement('div');
+    d.className = 'ini';
+    d.textContent = layout.initials(name);
+    d.style.backgroundColor = layout.colorFor(name);
+    return d;
+  }
+  function iconFallback(name) {
+    return function () {
+      this.onerror = null;
+      if (this.parentNode) this.parentNode.replaceChild(initialsEl(name), this);
+    };
+  }
+  // Logo oficial (catálogo) o icono de Samsung (apps instaladas) dentro de `box`.
+  function appendLogo(box, t) {
+    var src = t.extra ? t.icon : t.logo;
+    if (!src) { box.appendChild(initialsEl(t.name)); return; }
+    var img = document.createElement('img');
+    if (t.extra) img.onerror = iconFallback(t.name);
+    img.src = src;
+    img.setAttribute('alt', '');
+    box.appendChild(img);
+  }
+  function tileClass(t) { return t.extra ? 't-app' : 't-' + t.id; }
+
   function buildGrid() {
     var grid = $('grid');
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+    tileEls = [];
     for (var i = 0; i < TILES.length; i++) {
       var t = TILES[i];
       var el = document.createElement('div');
-      el.className = 't t-' + t.id;
+      el.className = 't ' + tileClass(t);
       var logo = document.createElement('div');
       logo.className = 'logo';
-      var img = document.createElement('img');
-      img.src = t.logo;
-      img.setAttribute('alt', '');
-      logo.appendChild(img);
+      appendLogo(logo, t);
       el.appendChild(logo);
       var name = document.createElement('div');
       name.className = 'name';
@@ -125,18 +198,47 @@
     }
   }
 
-  // --- Estado de foco. rows[0..1] = cuadricula; rows[2..] = filas personalizadas.
-  var gridIds = [];
-  for (var gi = 0; gi < TILES.length; gi++) gridIds.push(TILES[gi].id);
-  var state = { row: 0, col: 0, rows: [gridIds.slice(0, COLS), gridIds.slice(COLS)] };
+  // --- Estado de foco. rows[0..gridRows.length-1] = cuadricula (5 por fila);
+  // rows siguientes = filas personalizadas.
+  function gridRowsFor(tiles) {
+    var ids = [];
+    for (var i = 0; i < tiles.length; i++) ids.push(tiles[i].id);
+    return layout.gridRows(ids, COLS);
+  }
+  var gridRows = gridRowsFor(TILES);
+  var state = { row: 0, col: 0, rows: gridRows.slice() };
   var personal = []; // [{ id, items, elements }]
   var focusedEl = null;
+  var gridOff = 0; // scroll vertical de la cuadricula (px)
 
+  function isGrid(row) { return row < gridRows.length; }
   function tileAt(row, col) { return TILES[row * COLS + col]; }
+  function focusedTile() { return isGrid(state.row) ? tileAt(state.row, state.col) : null; }
+
+  // Con más de MAX_GRID_ROWS filas, la cuadricula se recorta y hace scroll con el foco.
+  function scrollGrid() {
+    var view = $('grid-view');
+    var first = tileEls[0];
+    if (!first || gridRows.length <= MAX_GRID_ROWS) {
+      gridOff = 0;
+      view.style.height = '';
+      view.className = '';
+      $('grid').style.transform = '';
+      return;
+    }
+    view.className = 'scroll';
+    var tileH = first.offsetHeight;
+    var gap = tileEls[COLS].offsetTop - first.offsetTop - tileH;
+    var viewH = MAX_GRID_ROWS * tileH + (MAX_GRID_ROWS - 1) * gap;
+    view.style.height = viewH + 'px';
+    var row = isGrid(state.row) ? state.row : gridRows.length - 1;
+    gridOff = ui.keepInView(gridOff, row, tileH, gap, viewH, gridRows.length);
+    $('grid').style.transform = 'translateY(' + (-gridOff) + 'px)';
+  }
 
   function applyFocus() {
     var el;
-    if (state.row < 2) {
+    if (isGrid(state.row)) {
       var tile = tileAt(state.row, state.col);
       el = tileEls[state.row * COLS + state.col];
       $('hero-name').textContent = tile.name;
@@ -145,7 +247,7 @@
       renderHeroRecent(tile);
     } else {
       renderHeroRecent(null);
-      var p = personal[state.row - 2];
+      var p = personal[state.row - gridRows.length];
       var item = p.items[state.col];
       el = p.elements[state.col];
       $('hero-name').textContent = item.title || '';
@@ -153,16 +255,17 @@
       var off = ui.rowOffset(state.col, CARD_W, CARD_GAP, ROW_VIEW_W, p.items.length);
       p.list.style.transform = 'translateX(' + (-off) + 'px)';
     }
+    scrollGrid();
     if (focusedEl && focusedEl !== el) focusedEl.className = focusedEl.className.replace(/ foc\b/, '');
     if (el && el.className.indexOf(' foc') === -1) el.className += ' foc';
     focusedEl = el;
   }
 
   function select() {
-    if (state.row < 2) {
+    if (isGrid(state.row)) {
       launcher.launchTile(tileAt(state.row, state.col));
     } else {
-      var item = personal[state.row - 2].items[state.col];
+      var item = personal[state.row - gridRows.length].items[state.col];
       if (item && item.onSelect) {
         try { item.onSelect(); } catch (e) { toast('No se pudo abrir ' + (item.title || '')); }
       }
@@ -176,7 +279,7 @@
     return tile.background;
   }
   function tileById(id) {
-    for (var i = 0; i < TILES.length; i++) if (TILES[i].id === id) return TILES[i];
+    for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i];
     return null;
   }
 
@@ -212,7 +315,12 @@
     personal = ui.renderRows($('rows'), rowsData);
     // Modo compacto: con filas personalizadas todo se reduce para caber en 1080 px.
     setBodyClass('has-rows', personal.length > 0);
-    var rows = [state.rows[0], state.rows[1]];
+    syncRows();
+  }
+
+  // Recalcula state.rows (cuadricula + filas personalizadas) y repinta el foco.
+  function syncRows() {
+    var rows = gridRows.slice();
     for (var i = 0; i < personal.length; i++) {
       var ids = [];
       for (var j = 0; j < personal[i].items.length; j++) ids.push(personal[i].items[j].id);
@@ -229,7 +337,7 @@
   function refreshHdmi() {
     Panel.launcher.connectedHdmi(tz, function (nums) {
       for (var i = 0; i < TILES.length; i++) {
-        if (TILES[i].kind !== 'hdmi') continue;
+        if (TILES[i].kind !== 'hdmi' || !tileEls[i]) continue;
         var el = tileEls[i];
         var on = nums.indexOf(TILES[i].hdmi) !== -1;
         var has = / on\b/.test(el.className);
@@ -239,12 +347,213 @@
     });
   }
 
+  // --- Botones de color del mando (hay que registrarlos; códigos vía getKey)
+  var KEY_YELLOW = -1, KEY_RED = -1;
+  function registerColorKeys() {
+    var dev = window.tizen && window.tizen.tvinputdevice;
+    if (!dev) { KEY_YELLOW = 89; KEY_RED = 82; return; } // escritorio: teclas Y y R
+    try {
+      dev.registerKey('ColorF2Yellow');
+      KEY_YELLOW = dev.getKey('ColorF2Yellow').code;
+    } catch (e) { debug('registerKey yellow ' + e.message); }
+    try {
+      dev.registerKey('ColorF0Red');
+      KEY_RED = dev.getKey('ColorF0Red').code;
+    } catch (e) { debug('registerKey red ' + e.message); }
+  }
+
+  // --- Disposición aplicada a la cuadricula
+  function tileIndex(id) {
+    for (var i = 0; i < TILES.length; i++) if (TILES[i].id === id) return i;
+    return -1;
+  }
+  function focusIndex(idx) {
+    state.row = Math.floor(idx / COLS);
+    state.col = idx % COLS;
+  }
+
+  // Rehace la cuadricula con `next` conservando el foco (en otra fila o en el mismo tile).
+  function applyLayout(next) {
+    var prevTile = focusedTile();
+    var personalRow = isGrid(state.row) ? -1 : state.row - gridRows.length;
+    entries = next;
+    TILES = layout.visibleTiles(entries);
+    gridRows = gridRowsFor(TILES);
+    buildGrid();
+    gridOff = 0;
+    if (personalRow >= 0) {
+      state.row = gridRows.length + personalRow;
+    } else {
+      var idx = prevTile ? tileIndex(prevTile.id) : -1;
+      focusIndex(idx === -1 ? 0 : idx);
+    }
+    syncRows();
+    refreshHdmi();
+    refreshHeader();
+  }
+
+  // Firma de lo que pinta la cuadricula (para no rehacerla si nada cambia).
+  function gridSignature(tiles) {
+    var parts = [];
+    for (var i = 0; i < tiles.length; i++) parts.push(tiles[i].id + '|' + tiles[i].name + '|' + (tiles[i].icon || ''));
+    return parts.join('\n');
+  }
+
+  // Apps instaladas (después de pintar). Si falla, se queda lo ya pintado.
+  function loadApps() {
+    try {
+      tz.application.getAppsInfo(function (list) {
+        try {
+          var apps = [];
+          var names = [];
+          for (var i = 0; i < (list || []).length; i++) {
+            var a = list[i];
+            if (!a || a.show !== true) continue;
+            apps.push({ id: a.id, name: a.name, iconPath: a.iconPath, show: true, categories: a.categories || [] });
+          }
+          installed = apps;
+          writeJson(APPS_KEY, apps);
+          var next = layout.merge(CATALOG, installed, readJson(LAYOUT_KEY));
+          for (var j = 0; j < next.length; j++) if (next[j].tile.extra) names.push(next[j].tile.name + ' (' + next[j].id + ')');
+          perf('apps total=' + (list || []).length + ' extra=' + names.length + ': ' + names.join(', '));
+          if (editor) return; // al cerrar el editor se aplica con `installed` ya actualizado
+          if (gridSignature(layout.visibleTiles(next)) !== gridSignature(TILES)) applyLayout(next);
+          else entries = next;
+        } catch (e) { debug('apps error ' + e.message); }
+      }, function (err) { debug('getAppsInfo error ' + (err && err.name)); });
+    } catch (e) { debug('getAppsInfo throw ' + e.message); }
+  }
+
+  // --- Editar panel (overlay): lista de todos los elementos con Mostrar/Ocultar y orden.
+  var editor = null; // { entries, index, grabbed, off, els: { id: el } }
+
+  function editorItem(entry) {
+    var t = entry.tile;
+    var el = document.createElement('div');
+    el.className = 'ed-item';
+    var icon = document.createElement('div');
+    icon.className = 'ed-icon ' + tileClass(t);
+    appendLogo(icon, t);
+    el.appendChild(icon);
+    var name = document.createElement('div');
+    name.className = 'ed-name';
+    name.textContent = t.name;
+    el.appendChild(name);
+    var sw = document.createElement('div');
+    sw.className = 'ed-sw';
+    var label = document.createElement('span');
+    label.className = 'ed-sw-label';
+    sw.appendChild(label);
+    var track = document.createElement('span');
+    track.className = 'ed-track';
+    track.appendChild(document.createElement('i'));
+    sw.appendChild(track);
+    el.appendChild(sw);
+    el.swLabel = label;
+    return el;
+  }
+
+  // Línea de ayuda: textos y [clase, texto] (botón de color con su "●").
+  var helpKey = null;
+  function setHelp(parts) {
+    var key = JSON.stringify(parts);
+    if (key === helpKey) return;
+    helpKey = key;
+    var box = $('ed-help');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    for (var i = 0; i < parts.length; i++) {
+      if (typeof parts[i] === 'string') { box.appendChild(document.createTextNode(parts[i])); continue; }
+      var s = document.createElement('span');
+      s.className = parts[i][0];
+      s.textContent = '● ' + parts[i][1];
+      box.appendChild(s);
+    }
+  }
+
+  function renderEditor() {
+    var list = $('ed-list');
+    var shown = 0;
+    for (var i = 0; i < editor.entries.length; i++) {
+      var en = editor.entries[i];
+      var el = editor.els[en.id];
+      if (!el) el = editor.els[en.id] = editorItem(en);
+      var cls = 'ed-item' + (en.visible ? '' : ' off');
+      if (i === editor.index) cls += editor.grabbed ? ' foc grab' : ' foc';
+      if (el.className !== cls) el.className = cls;
+      el.swLabel.textContent = en.visible ? 'Mostrar' : 'Ocultar';
+      if (list.childNodes[i] !== el) list.insertBefore(el, list.childNodes[i] || null);
+      if (en.visible) shown++;
+    }
+    $('ed-count').textContent = shown + ' de ' + editor.entries.length + ' visibles';
+    setHelp(editor.grabbed
+      ? ['↑↓ Mover a otra posición · ', ['k-red', 'Rojo'], ' u OK Soltar']
+      : ['↑↓ Elegir · OK Mostrar/Ocultar · ', ['k-red', 'Rojo'], ' Coger para mover · ',
+        ['k-yellow', 'Amarillo'], ' o Atrás Guardar y salir']);
+    var viewH = $('ed-view').clientHeight;
+    editor.off = ui.keepInView(editor.off, editor.index, ED_ITEM_H, ED_GAP, viewH, editor.entries.length);
+    list.style.transform = 'translateY(' + (-editor.off) + 'px)';
+  }
+
+  function openEditor() {
+    var cur = focusedTile();
+    var idx = 0;
+    for (var i = 0; cur && i < entries.length; i++) if (entries[i].id === cur.id) idx = i;
+    editor = { entries: entries, index: idx, grabbed: false, off: 0, els: {} };
+    var list = $('ed-list');
+    while (list.firstChild) list.removeChild(list.firstChild);
+    $('editor').className = 'show';
+    renderEditor();
+  }
+
+  function closeEditor() {
+    var saved = layout.serialize(editor.entries);
+    editor = null;
+    $('editor').className = '';
+    while ($('ed-list').firstChild) $('ed-list').removeChild($('ed-list').firstChild);
+    writeJson(LAYOUT_KEY, saved);
+    applyLayout(layout.merge(CATALOG, installed, saved));
+  }
+
+  function editorKey(e) {
+    var k = e.keyCode;
+    var n = editor.entries.length;
+    var cur = editor.entries[editor.index];
+    if (k === KEY_YELLOW || k === KEY_BACK) { e.preventDefault(); closeEditor(); return; }
+    if (k === KEY_UP || k === KEY_DOWN) {
+      e.preventDefault();
+      var d = k === KEY_UP ? -1 : 1;
+      var to = Math.max(0, Math.min(n - 1, editor.index + d));
+      if (to === editor.index) return;
+      if (editor.grabbed) editor.entries = layout.move(editor.entries, cur.id, d);
+      editor.index = to;
+      renderEditor();
+      return;
+    }
+    if (k === KEY_RED || (k === KEY_OK && editor.grabbed)) {
+      e.preventDefault();
+      editor.grabbed = !editor.grabbed;
+      renderEditor();
+      return;
+    }
+    if (k === KEY_OK) {
+      e.preventDefault();
+      var next = layout.toggle(editor.entries, cur.id);
+      if (next[editor.index].visible === cur.visible) toast('Debe quedar al menos un elemento visible');
+      editor.entries = next;
+      renderEditor();
+      return;
+    }
+    if (k === KEY_LEFT || k === KEY_RIGHT) e.preventDefault();
+  }
+
   function onKey(e) {
     if (loginOpen) { // el overlay de YouTube captura el mando
       if (e.keyCode === KEY_BACK || e.keyCode === KEY_OK || (e.keyCode >= 37 && e.keyCode <= 40)) e.preventDefault();
       if (e.keyCode === KEY_BACK) closeLogin();
       return;
     }
+    if (editor) { editorKey(e); return; }
+    if (e.keyCode === KEY_YELLOW) { e.preventDefault(); openEditor(); return; }
     var dir = null;
     switch (e.keyCode) {
       case KEY_LEFT: dir = 'left'; break;
@@ -263,16 +572,11 @@
     }
   }
 
+  // Foco en la última app usada si está visible; si no, en el primer elemento.
   function initialFocus() {
     var last = usage.last();
-    if (!last) return;
-    for (var i = 0; i < TILES.length; i++) {
-      if (TILES[i].id === last.tileId) {
-        state.row = Math.floor(i / COLS);
-        state.col = i % COLS;
-        return;
-      }
-    }
+    var idx = last ? tileIndex(last.tileId) : -1;
+    focusIndex(idx === -1 ? 0 : idx);
   }
 
   // --- PSN: juegos recientes (carátulas en el hero de la PS5 + fondo de la tile)
@@ -330,7 +634,8 @@
     if (profile !== undefined) psnProfile = profile;
     ps5Background = psnGames.length && psnGames[0].background ? psnGames[0].background : null;
     // Si la tile PS5 ya estaba enfocada, aplicar ya carátulas y fondo sin mover el foco.
-    if (state.row < 2 && tileAt(state.row, state.col) === ps5) {
+    var cur = focusedTile();
+    if (cur && cur.id === 'ps5') {
       setBackground(tileBackground(ps5), ps5.background);
       renderHeroRecent(ps5);
     }
@@ -491,6 +796,7 @@
     initialFocus();
     applyFocus();
     perf('grid');
+    registerColorKeys();
     refreshHdmi();
     setInterval(refreshHdmi, HDMI_POLL_MS);
     document.addEventListener('keydown', onKey);
@@ -500,6 +806,7 @@
     // Lo personalizado se carga después de pintar la cuadricula (arranque rápido).
     setTimeout(loadPsn, 0);
     setTimeout(loadYoutube, 50);
+    setTimeout(loadApps, 100);
   }
 
   Panel.main = { setRows: setRows, setRow: setRow, setBanner: setBanner, toast: toast };

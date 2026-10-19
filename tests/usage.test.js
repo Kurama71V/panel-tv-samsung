@@ -112,3 +112,13 @@ test('usage: storage que lanza al escribir no rompe record', function () {
   var u = usage.create(storage, clock(0));
   assert.doesNotThrow(function () { u.record('ps5'); });
 });
+
+test('usage: label usa el resolvedor de nombres para ids nuevos', function () {
+  var storage = fakeStorage();
+  var names = { '3201606009684.Spotify': 'Spotify' };
+  var u = usage.create(storage, clock(0), function (id) { return names[id] || null; });
+  u.record('3201606009684.Spotify');
+  assert.strictEqual(u.label(2 * HOUR), 'Última vez: Spotify, hace 2 h');
+  u.record('ps5'); // sin nombre del resolvedor: cae al catálogo
+  assert.strictEqual(u.label(2 * HOUR), 'Última vez: PlayStation 5, hace 2 h');
+});
