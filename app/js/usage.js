@@ -12,7 +12,7 @@
     for (var i = 0; i < TILES.length; i++) {
       if (TILES[i].id === id) return TILES[i].name;
     }
-    return id;
+    return null;
   }
 
   function ago(ms) {
@@ -48,7 +48,9 @@
       var rec = last();
       if (!rec) return null;
       var diff = Math.max(0, nowMs - rec.at);
-      return 'Última vez: ' + ((nameOf && nameOf(rec.tileId)) || tileName(rec.tileId)) + ', ' + ago(diff);
+      var name = (nameOf && nameOf(rec.tileId)) || tileName(rec.tileId);
+      if (!name) return null; // app desinstalada o desconocida: sin etiqueta
+      return 'Última vez: ' + name + ', ' + ago(diff);
     }
 
     return { record: record, last: last, label: label };

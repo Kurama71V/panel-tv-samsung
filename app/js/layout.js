@@ -132,12 +132,26 @@
     return out;
   }
 
-  function serialize(state) {
+  // `previousSaved` (opcional): los ids guardados que `state` no conoce (p. ej. apps cuyo
+  // getAppsInfo falló en este arranque) se conservan al final, en su orden y con su oculto.
+  function serialize(state, previousSaved) {
     var order = [];
     var hidden = [];
-    for (var i = 0; i < state.length; i++) {
+    var known = {};
+    var i;
+    for (i = 0; i < state.length; i++) {
+      known[state[i].id] = true;
       order.push(state[i].id);
       if (!state[i].visible) hidden.push(state[i].id);
+    }
+    if (validSaved(previousSaved)) {
+      for (i = 0; i < previousSaved.order.length; i++) {
+        var id = previousSaved.order[i];
+        if (typeof id !== 'string' || known[id]) continue;
+        known[id] = true;
+        order.push(id);
+        if (previousSaved.hidden.indexOf(id) !== -1) hidden.push(id);
+      }
     }
     return { order: order, hidden: hidden };
   }

@@ -348,7 +348,7 @@
   }
 
   // --- Botones de color del mando (hay que registrarlos; códigos vía getKey)
-  var KEY_YELLOW = -1, KEY_RED = -1;
+  var KEY_YELLOW = null, KEY_RED = null; // null: sin registrar (no coincide con ninguna tecla)
   function registerColorKeys() {
     var dev = window.tizen && window.tizen.tvinputdevice;
     if (!dev) { KEY_YELLOW = 89; KEY_RED = 82; return; } // escritorio: teclas Y y R
@@ -506,7 +506,7 @@
   }
 
   function closeEditor() {
-    var saved = layout.serialize(editor.entries);
+    var saved = layout.serialize(editor.entries, readJson(LAYOUT_KEY));
     editor = null;
     $('editor').className = '';
     while ($('ed-list').firstChild) $('ed-list').removeChild($('ed-list').firstChild);

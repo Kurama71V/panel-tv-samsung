@@ -201,3 +201,28 @@ test('merge: filtro de apps reales de la TV (servicios y sistema fuera)', functi
   assert.deepStrictEqual(ids(out).slice(CAT_IDS.length), ['5b8c3eb16b.BeamCTVDev', 'xvvl3S1bvH.TizenBrewStandalone',
     'com.samsung.tv.store', 'com.samsung.tv.gallery', 'org.tizen.browser', 'com.samsung.tv.iot-dashboard']);
 });
+
+test('serialize con saved previo conserva ids desconocidos (getAppsInfo falló) con su oculto', function () {
+  var prev = {
+    order: ['rJeHak5zRg.Spotify', 'ps5', 'MCmYXNxgcu.DisneyPlus'].concat(CAT_IDS.slice(1)),
+    hidden: ['MCmYXNxgcu.DisneyPlus', 'switch']
+  };
+  var s = layout.merge(TILES, [], prev); // sin apps instaladas conocidas
+  s = layout.move(s, 'netflix', -10);
+  var saved = layout.serialize(s, prev);
+  assert.deepStrictEqual(saved.order, ['netflix', 'ps5', 'switch'].concat(CAT_IDS.slice(3),
+    ['rJeHak5zRg.Spotify', 'MCmYXNxgcu.DisneyPlus']));
+  assert.deepStrictEqual(saved.hidden, ['switch', 'MCmYXNxgcu.DisneyPlus']);
+  // Cuando las apps vuelven, Spotify sigue visible y Disney+ oculta.
+  var back = layout.merge(TILES, [SPOTIFY, DISNEY], saved);
+  assert.deepStrictEqual(visibleIds(back).slice(-1), ['rJeHak5zRg.Spotify']);
+  assert.strictEqual(back[back.length - 1].visible, false);
+});
+
+test('serialize: ids conocidos siguen el orden del editor y saved previo inválido se ignora', function () {
+  var s = layout.move(layout.merge(TILES, [SPOTIFY], null), 'rJeHak5zRg.Spotify', -10);
+  var prev = { order: ['ps5', 'rJeHak5zRg.Spotify'], hidden: ['ps5'] };
+  assert.deepStrictEqual(layout.serialize(s, prev), layout.serialize(s));
+  assert.deepStrictEqual(layout.serialize(s, 'basura'), layout.serialize(s));
+  assert.strictEqual(layout.serialize(s).order[0], 'rJeHak5zRg.Spotify');
+});

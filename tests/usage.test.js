@@ -71,13 +71,13 @@ test('usage: label en formato días (singular con 1 día)', function () {
   assert.strictEqual(u.label(3 * DAY + 5 * HOUR), 'Última vez: PlayStation 5, hace 3 días');
 });
 
-test('usage: label usa el nombre real del tile y el id si no existe', function () {
+test('usage: label usa el nombre real del tile y ninguna etiqueta si no existe', function () {
   var storage = fakeStorage();
   var u = usage.create(storage, clock(0));
   u.record('netflix');
   assert.strictEqual(u.label(2 * HOUR), 'Última vez: Netflix, hace 2 h');
   storage.setItem('panel.usage', JSON.stringify({ tileId: 'desconocido', at: 0 }));
-  assert.strictEqual(u.label(2 * HOUR), 'Última vez: desconocido, hace 2 h');
+  assert.strictEqual(u.label(2 * HOUR), null);
 });
 
 test('usage: label es null sin registro', function () {
@@ -121,4 +121,13 @@ test('usage: label usa el resolvedor de nombres para ids nuevos', function () {
   assert.strictEqual(u.label(2 * HOUR), 'Última vez: Spotify, hace 2 h');
   u.record('ps5'); // sin nombre del resolvedor: cae al catálogo
   assert.strictEqual(u.label(2 * HOUR), 'Última vez: PlayStation 5, hace 2 h');
+});
+
+test('usage: id desconocido sin nombre (app desinstalada) -> sin etiqueta', function () {
+  var storage = fakeStorage();
+  var u = usage.create(storage, clock(0), function () { return null; });
+  u.record('rJeHak5zRg.Spotify');
+  assert.strictEqual(u.label(2 * HOUR), null);
+  var u2 = usage.create(storage, clock(0));
+  assert.strictEqual(u2.label(2 * HOUR), null);
 });
