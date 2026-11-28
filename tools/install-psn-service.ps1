@@ -27,7 +27,7 @@ if ($FirewallOnly) {
     exit 0
 }
 
-# Stop-ScheduledTask para el powershell de la tarea pero no el node hijo: matar el node que escucha en 8766.
+# Stop-ScheduledTask para el proceso de la tarea pero no siempre el node hijo: matar el node que escucha en 8766.
 function Stop-PsnNode {
     $conns = @(Get-NetTCPConnection -LocalPort 8766 -State Listen -ErrorAction SilentlyContinue)
     foreach ($c in $conns) {
@@ -51,9 +51,10 @@ if ($Uninstall) {
     Write-Host "Tarea '$taskName' eliminada."
 } else {
     $node = (Get-Command node -ErrorAction Stop).Source
-    $cmd = "& '$node' '$script'"
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-        -Argument ("-NoProfile -WindowStyle Hidden -Command `"$cmd`"") -WorkingDirectory $root
+    # conhost --headless: sin ventana. (powershell -WindowStyle Hidden no sirve en Windows 11: Windows
+    # Terminal lo ignora y la ventana se queda abierta en la barra de tareas mientras node vive.)
+    $action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+        -Argument ("--headless `"$node`" `"$script`"") -WorkingDirectory $root
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `

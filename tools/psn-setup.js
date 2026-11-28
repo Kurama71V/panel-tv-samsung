@@ -3,7 +3,8 @@
 // ca.account.sony.com responde 429/403), así que el PC obtiene los juegos recientes y los
 // deja en secrets/psn-cache.json; build-config.js los empaqueta en config.local.js.
 //  - Reutiliza el refresh token de secrets/psn-tokens.json si le queda >1 día; si no,
-//    hace el intercambio NPSSO -> código -> tokens (psn-api).
+//    hace el intercambio NPSSO -> código -> tokens (psn-api). Si Sony revoca el refresh token
+//    antes de tiempo (invalid_grant), se renueva con el NPSSO en el mismo refresco.
 //  - Si Sony rechaza el NPSSO, marca authError en la caché (la TV muestra el aviso).
 //  - Extras (Task 6d): minutos jugados (playDuration de la misma lista), % de trofeos de los 5
 //    primeros juegos con imagen, el máximo de sus sets (una llamada por lotes) y nivel/platinos
@@ -101,8 +102,18 @@ function profileFrom(summary) {
   return Object.keys(out).length ? out : null;
 }
 
-async function getRefreshToken(cfg, secrets, log) {
-  const saved = readJson(tokensFile);
+// Canjea el refresh token; si Sony lo ha revocado antes de tiempo (responde sin access token,
+// p. ej. 400 invalid_grant) y no viene recién sacado del NPSSO, renueva con el NPSSO una vez.
+// deps = { exchange(refreshToken) -> tokens, renew() -> saved nuevo }. Los errores se propagan.
+async function refreshWithFallback(saved, deps) {
+  const tokens = await deps.exchange(saved.refreshToken);
+  if ((tokens && tokens.accessToken) || saved.fresh) return { saved, tokens };
+  const renewed = await deps.renew();
+  return { saved: renewed, tokens: await deps.exchange(renewed.refreshToken) };
+}
+
+async function getRefreshToken(cfg, secrets, log, force) {
+  const saved = force ? null : readJson(tokensFile);
   if (saved && saved.refreshToken && saved.refreshTokenExpiresAt > Date.now() + DAY) {
     secrets.push(saved.refreshToken);
     return saved;
@@ -119,7 +130,7 @@ async function getRefreshToken(cfg, secrets, log) {
   };
   fs.writeFileSync(tokensFile, JSON.stringify(out, null, 2));
   if (!quiet) log('Nuevo refresh token (NPSSO) válido hasta ' + new Date(out.refreshTokenExpiresAt).toISOString().slice(0, 10));
-  return out;
+  return Object.assign({ fresh: true }, out); // fresh no se guarda en disco
 }
 
 // Refresca secrets/psn-cache.json. Reutilizable (CLI y tools/psn-service.js).
@@ -136,10 +147,7 @@ async function refreshPsnCache(opts) {
   const npssoExpiresAt = cfg.npssoExpiresApprox ? Date.parse(cfg.npssoExpiresApprox) || 0 : 0;
   const secrets = [cfg.npsso];
 
-  let saved;
-  try {
-    saved = await getRefreshToken(cfg, secrets, log);
-  } catch (e) {
+  function authFailed(e) {
     writeCache({ authError: true, npssoExpiresAt });
     err('PSN ERROR: Sony rechazó el NPSSO (probablemente caducado). Consigue uno nuevo en');
     err('https://ca.account.sony.com/api/v1/ssocookie y guárdalo en secrets/psn.json. Detalle: ' +
@@ -147,9 +155,24 @@ async function refreshPsnCache(opts) {
     return { ok: false, count: 0, authError: true, code: 2 };
   }
 
+  let saved;
+  try {
+    saved = await getRefreshToken(cfg, secrets, log);
+  } catch (e) {
+    return authFailed(e);
+  }
+
   let games, auth, playedTitles;
   try {
-    const tokens = await psn.exchangeRefreshTokenForAuthTokens(saved.refreshToken);
+    const fb = await refreshWithFallback(saved, {
+      exchange: function (rt) { return psn.exchangeRefreshTokenForAuthTokens(rt); },
+      renew: async function () {
+        err('PSN AVISO: Sony ha revocado el refresh token; se pide uno nuevo con el NPSSO.');
+        try { return await getRefreshToken(cfg, secrets, log, true); } catch (e) { e.npssoRejected = true; throw e; }
+      }
+    });
+    saved = fb.saved;
+    const tokens = fb.tokens;
     if (!tokens || !tokens.accessToken) throw new Error('refresh sin access token');
     secrets.push(tokens.accessToken, tokens.idToken);
     auth = { accessToken: tokens.accessToken };
@@ -158,6 +181,7 @@ async function refreshPsnCache(opts) {
     playedTitles = r.titles;
     games = mapGames(r.titles);
   } catch (e) {
+    if (e && e.npssoRejected) return authFailed(e);
     // Fallo de red o de Sony: se conservan los juegos anteriores.
     writeCache({ npssoExpiresAt });
     err('PSN AVISO: no se pudieron obtener los juegos (' + scrub(e && e.message, secrets).slice(0, 120) +
@@ -199,7 +223,7 @@ async function refreshPsnCache(opts) {
   return { ok: true, count: games.length, authError: false, code: 0 };
 }
 
-module.exports = { refreshPsnCache, parsePlayDuration, addPlayMinutes, addTrophyPercent, trophyTitleIds, profileFrom };
+module.exports = { refreshPsnCache, refreshWithFallback,parsePlayDuration, addPlayMinutes, addTrophyPercent, trophyTitleIds, profileFrom };
 
 if (require.main === module) {
   refreshPsnCache({ log: console.log, error: console.error }).then(function (r) {

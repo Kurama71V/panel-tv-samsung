@@ -58,3 +58,44 @@ test('trophyTitleIds: los 5 primeros juegos con imagen (los que pinta recentStri
   assert.deepStrictEqual(setup.trophyTitleIds(games), ['A', 'C', 'E', 'F', 'G']);
   assert.deepStrictEqual(setup.trophyTitleIds([]), []);
 });
+
+test('refreshWithFallback: refresh token válido -> no renueva', async function () {
+  var renewed = 0;
+  var r = await setup.refreshWithFallback({ refreshToken: 'viejo' }, {
+    exchange: async function (rt) { return { accessToken: 'at-' + rt }; },
+    renew: async function () { renewed++; return { refreshToken: 'nuevo' }; }
+  });
+  assert.strictEqual(renewed, 0);
+  assert.strictEqual(r.tokens.accessToken, 'at-viejo');
+  assert.strictEqual(r.saved.refreshToken, 'viejo');
+});
+
+test('refreshWithFallback: refresh token revocado -> renueva con NPSSO una vez', async function () {
+  var renewed = 0;
+  var r = await setup.refreshWithFallback({ refreshToken: 'viejo' }, {
+    exchange: async function (rt) { return rt === 'nuevo' ? { accessToken: 'at-nuevo' } : {}; },
+    renew: async function () { renewed++; return { refreshToken: 'nuevo', fresh: true }; }
+  });
+  assert.strictEqual(renewed, 1);
+  assert.strictEqual(r.tokens.accessToken, 'at-nuevo');
+  assert.strictEqual(r.saved.refreshToken, 'nuevo');
+});
+
+test('refreshWithFallback: token recién sacado del NPSSO que falla -> no reintenta', async function () {
+  var renewed = 0;
+  var r = await setup.refreshWithFallback({ refreshToken: 'nuevo', fresh: true }, {
+    exchange: async function () { return {}; },
+    renew: async function () { renewed++; return { refreshToken: 'otro' }; }
+  });
+  assert.strictEqual(renewed, 0);
+  assert.ok(!r.tokens.accessToken);
+});
+
+test('refreshWithFallback: error de red al canjear -> se propaga sin renovar', async function () {
+  var renewed = 0;
+  await assert.rejects(setup.refreshWithFallback({ refreshToken: 'viejo' }, {
+    exchange: async function () { throw new Error('ECONNRESET'); },
+    renew: async function () { renewed++; return { refreshToken: 'nuevo' }; }
+  }), /ECONNRESET/);
+  assert.strictEqual(renewed, 0);
+});
