@@ -8,3 +8,6 @@ app/author-signature.xml
 app/signature1.xml
 app/.manifest.tmp
 node_modules/
+spikes/diag/author-signature.xml
+spikes/diag/signature1.xml
+spikes/diag/.manifest.tmp
